@@ -1,0 +1,298 @@
+using System;
+using System.Collections.Generic;
+
+namespace Sudoku
+{
+
+    public abstract class Board
+    {
+        protected ushort[,] tbl;
+
+        public ushort[,] Table
+        {
+            get { return this.tbl; }
+            set
+            {
+                // nuova tavola
+                ushort[,] table_new = (value != null) 
+                    ? value.Clone() as ushort[,]
+                    : new ushort[9, 9];
+                // se è diversa
+                if (!Definitions.TableEquals(this.tbl, table_new))
+                {
+                    // tavola
+                    this.tbl = table_new;
+                    // caselle piene
+                    this.filled.Clear();
+                    // caselle vuote
+                    this.empties.Clear();
+                    for (ushort x = 0; x < 9; x++)
+                        for (ushort y = 0; y < 9; y++)
+                            if (this.tbl[x, y] == 0)
+                                this.empties.Add(new Square(x, y));
+                    // la tavola è cambiata
+                    this.OnTableChanged();
+                }
+            }
+        }
+
+        protected virtual void OnTableChanged()
+        { }
+
+        protected List<Square> empties = new List<Square>();
+
+        public int N_EmptySquares
+        {
+            get { return this.empties.Count; }
+        }
+
+        protected List<SquareValued> filled = new List<SquareValued>();
+
+        public SquareValued[] FilledSquares
+        {
+            get { return this.filled.ToArray(); }
+        }
+
+        public virtual void Reset()
+        {
+            while (this.filled.Count > 0)
+            {
+                SquareValued square = this.filled[0];
+                this.filled.RemoveAt(0);
+                this.empties.Add(new Square(square.X, square.Y));
+                this.tbl[square.X, square.Y] = 0;
+            }
+        }
+    }
+
+
+
+    public abstract class Solver : Board
+    {
+        #region tavola
+
+        protected override void OnTableChanged()
+        {
+            this.solving_time = TimeSpan.Zero;
+            this.n_steps = 0;
+            this.history.Clear();
+            this.goon = true;
+        }
+
+        public override void Reset()
+        {
+            base.Reset();
+            this.solving_time = TimeSpan.Zero;
+            this.n_steps = 0;
+            this.history.Clear();
+            this.goon = true;
+        }
+
+        #endregion
+
+        #region soluzione
+
+        private bool goon;
+
+        public bool SolveDone
+        {
+            get { return !this.goon; }
+        }
+
+        public void Solve()
+        {
+            if (this.goon)
+            {
+                DateTime t0 = DateTime.Now;
+                bool cancel = false; // flag per interrompere la procedura
+                while (this.goon)
+                {
+                    this.goon = this.Step();
+                    if (!this.goon)
+                        break;
+
+                    this.n_steps++;
+                    if (this.with_history)
+                        this.history.Add(this.tbl.Clone() as ushort[,]);
+                    this.ReportProgress(ref cancel);
+                    if (cancel)
+                        break;
+                }
+                this.solving_time += DateTime.Now - t0;
+            }
+        }
+
+        protected virtual void ReportProgress(ref bool cancel)
+        { }
+
+        #endregion
+
+        #region passo di soluzione
+
+        public abstract bool Step();
+
+        #endregion
+
+        #region accessori
+
+        protected TimeSpan solving_time = TimeSpan.Zero;
+
+        public TimeSpan SolvingTime
+        {
+            get { return this.solving_time; }
+        }
+
+        protected uint n_steps = 0;
+
+        public uint N_Steps
+        {
+            get { return this.n_steps; }
+        }
+
+        public int ProgressPercentage
+        {
+            get
+            {
+                return (int)(100.0 * this.filled.Count / (this.filled.Count + this.empties.Count));
+            }
+        }
+
+        #endregion
+
+        #region storia
+
+        private bool with_history = true;
+
+        public bool WithHistory
+        {
+            get { return this.with_history; }
+            set { this.with_history = value; }
+        }
+
+        private List<ushort[,]> history = new List<ushort[,]>();
+
+        public ushort[][,] History
+        {
+            get { return this.history.ToArray(); }
+        }
+
+        #endregion
+    }
+
+
+
+    public class Square : IEquatable<Square>
+    {
+        #region costruttore
+
+        public Square()
+        { }
+
+        public Square(ushort x, ushort y)
+        {
+            this.x = x;
+            this.y = y;
+        }
+
+        #endregion
+
+        #region property
+
+        private ushort x, y;
+
+        public ushort X
+        {
+            get { return this.x; }
+            set { this.x = value; }
+        }
+
+        public ushort Y
+        {
+            get { return this.y; }
+            set { this.y = value; }
+        }
+
+        #endregion
+
+        #region ToString
+
+        static Dictionary<int, string> map_string = new Dictionary<int, string>();
+
+        static Square()
+        {
+            map_string[0] = "a";
+            map_string[1] = "b";
+            map_string[2] = "c";
+            map_string[3] = "d";
+            map_string[4] = "e";
+            map_string[5] = "f";
+            map_string[6] = "g";
+            map_string[7] = "h";
+            map_string[8] = "i";
+        }
+
+        public override string ToString()
+        {
+            return map_string[this.x] + (this.y+1).ToString();
+        } 
+
+        #endregion
+
+        #region IEquatable<Square> Members
+
+        public bool Equals(Square other)
+        {
+            return other != null
+                && this.x == other.x && this.y == other.y;
+        }
+
+        #endregion
+    }
+
+
+
+    public class SquareValued : Square, IEquatable<SquareValued>
+    {
+        #region costruttore
+
+        public SquareValued(ushort x, ushort y, ushort val)
+            : base(x, y)
+        {
+            this.val = val;
+        }
+        
+        #endregion
+
+        #region property
+
+        private ushort val;
+
+        public ushort Value
+        {
+            get { return this.val; }
+            set { this.val = value; }
+        } 
+
+        #endregion
+
+        #region ToString
+
+        public override string ToString()
+        {
+            return base.ToString() + "=" + this.val.ToString();
+        } 
+
+        #endregion
+
+        #region IEquatable<SquareValued> Members
+
+        public bool Equals(SquareValued other)
+        {
+            return base.Equals(other)
+                && this.val == other.val;
+        }
+
+        #endregion
+    }
+
+}
