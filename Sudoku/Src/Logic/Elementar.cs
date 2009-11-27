@@ -48,50 +48,82 @@ namespace Sudoku
             if (this.N_EmptySquares == 0 || this.LastComment.EndsWith(IMPOSSIBLE))
                 return false;
 
-            SquareValued[] solutions;
-            // numero forzato
-            EStepType stype = EStepType.OneNumber;
-            solutions = StepOneNumber();
-            if (solutions.Length == 0)
+            // find solutions
+            SquareValued[] solutions = new SquareValued[0];
+            EStepType type = 0;
+            int k = 0;
+            while (solutions.Length == 0 && k < this.StepTypes.Length)
             {
-                // caselle forzate
-                stype = EStepType.OneSquare;
-                solutions = StepOneSquare();
-                if (solutions.Length == 0)
-                {
-                    // tentativi
-                    stype = EStepType.Try;
-                    solutions = this.TryNext(0);
-                    while (solutions.Length == 0 && this.attempts.Count > 0)
-                    {
-                        // back-track
-                        SquareValued last_try = this.Backtrack(this.attempts[0]);
-                        this.attempts.RemoveAt(0);
-                        if (last_try.Value < 9)
-                            solutions = this.TryNext(last_try.Value);
-                    }
-                    if (solutions.Length > 0)
-                        this.attempts.Insert(0, this.filled.Count);
-                }
+                type = this.StepTypes[k]; // save type!
+                solutions = this.MyStep(type);
+                k++;
             }
-            // soluzione
+            // manage solutions
             foreach (SquareValued sol in solutions)
             {
                 this.empties.Remove(sol);
                 this.filled.Add(sol);
                 this.tbl[sol.X, sol.Y] = sol.Value;
             }
-            // commento
-            this.AddComment(solutions, stype);
+            // comment
+            this.AddComment(solutions, type);
             // ok
             return true;
         }
 
+        /// <summary>
+        /// Step type.
+        /// </summary>
+        /// <remarks>
+        /// The easier is the type, the lower is the corresponding number.
+        /// The most difficult type is 'Try', so it must be at end. 
+        /// </remarks>
         private enum EStepType
         {
             OneNumber,
             OneSquare,
             Try
+        }
+
+        /// <summary>
+        /// Sorted array of step types.
+        /// NB: let 'Try' at end!
+        /// </summary>
+        private readonly EStepType[] StepTypes =
+            (EStepType[])Enum.GetValues(typeof(EStepType));
+
+
+        private SquareValued[] MyStep(EStepType type)
+        {
+            SquareValued[] array = new SquareValued[0];
+            switch (type)
+            {
+                case EStepType.OneNumber:
+                    array = this.StepOneNumber();
+                    break;
+
+                case EStepType.OneSquare:
+                    array = this.StepOneSquare();
+                    break;
+
+                case EStepType.Try:
+                    SquareValued candidate = this.TryNext(0);
+                    while (candidate == null && this.attempts.Count > 0)
+                    {
+                        // back-track
+                        SquareValued last_try = this.Backtrack(this.attempts[0]);
+                        this.attempts.RemoveAt(0);
+                        if (last_try.Value < 9)
+                            candidate = this.TryNext(last_try.Value);
+                    }
+                    if (candidate != null)
+                    {
+                        array = new SquareValued[] { candidate };
+                        this.attempts.Insert(0, this.filled.Count);
+                    }
+                    break;
+            }
+            return array;
         }
 
         #endregion
@@ -193,29 +225,65 @@ namespace Sudoku
             }
 
             #endregion
+
+            #region ToString
+
+            public override string ToString()
+            {
+                StringBuilder sb = new StringBuilder(base.ToString());
+                foreach (ushort val in values)
+                {
+                    sb.Append(" ").Append(val);
+                }
+                return sb.ToString();
+            }
+            
+            #endregion
         }
 
-        private Fork[] Forks
+        [Obsolete("Don't use: this.empties is not sorted!", true)]
+        private Fork GetForkFrom(ushort x, short y)
         {
-            get
+            Fork fk = null;
+            foreach (Square sq in this.empties)
             {
-                List<Fork> forks = new List<Fork>();
-                foreach (Square sq in this.empties)
+                if (sq.X >= x && sq.Y >= y)
                 {
-                    Fork fk = new Fork(sq.X, sq.Y);
-                    for (ushort i = 1; i <= 9; i++)
-                    {
-                        this.tbl[sq.X, sq.Y] = i;
-                        if (Definitions.TableIsLegal(this.tbl))
-                            fk.Add(i);
-                        this.tbl[sq.X, sq.Y] = 0;
-                    }
-                    if (fk.N_Values > 0)
-                        forks.Add(fk);
+                    fk = new Fork(sq.X, sq.Y);
+                    break;
                 }
-                forks.Sort();
-                return forks.ToArray();
             }
+            if (fk != null)
+            {
+                for (ushort i = 1; i <= 9; i++)
+                {
+                    this.tbl[fk.X, fk.Y] = i;
+                    if (Definitions.TableIsLegal(this.tbl))
+                        fk.Add(i);
+                    this.tbl[fk.X, fk.Y] = 0;
+                }
+            }
+            return fk;
+        }
+
+        private Fork[] GetForks()
+        {
+            List<Fork> forks = new List<Fork>();
+            foreach (Square sq in this.empties)
+            {
+                Fork fk = new Fork(sq.X, sq.Y);
+                for (ushort i = 1; i <= 9; i++)
+                {
+                    this.tbl[sq.X, sq.Y] = i;
+                    if (Definitions.TableIsLegal(this.tbl))
+                        fk.Add(i);
+                    this.tbl[sq.X, sq.Y] = 0;
+                }
+                if (fk.N_Values > 0)
+                    forks.Add(fk);
+            }
+            forks.Sort();
+            return forks.ToArray();
         }
 
         private List<int> attempts = new List<int>();
@@ -225,10 +293,9 @@ namespace Sudoku
             get { return this.attempts.Count; }
         }
 
-        private SquareValued[] TryNext(ushort min)
+        private SquareValued TryNext(ushort min)
         {
-            List<SquareValued> solutions = new List<SquareValued>();
-            Fork[] forks = this.Forks;
+            Fork[] forks = this.GetForks();
             if (forks.Length > 0)
             {
                 ushort sol_val = 0;
@@ -240,11 +307,10 @@ namespace Sudoku
                     }
                 if (sol_val > 0)
                 {
-                    // soluzioni
-                    solutions.Add(new SquareValued(forks[0].X, forks[0].Y, sol_val));
+                    return new SquareValued(forks[0].X, forks[0].Y, sol_val);
                 }
             }
-            return solutions.ToArray();
+            return null;
         }
 
         private int n_backtrack = 0;
