@@ -179,7 +179,7 @@ namespace Sudoku
 
         #region tools for solving
 
-        private class Fork : Square, IComparable<Fork>
+        private class Fork : Square, IComparable<Fork>, IEquatable<Fork>
         {
             #region costruttore
 
@@ -217,15 +217,41 @@ namespace Sudoku
             {
                 if (other == null)
                     return 1;
-                int c = this.values.Count.CompareTo(other.values.Count);
+                int count = this.values.Count;
+                int c = count.CompareTo(other.values.Count);
                 if (c != 0)
                     return c;
+                for (int i = 0; i < count; i++)
+                {
+                    c = this.values[i].CompareTo(other.values[i]);
+                    if (c != 0)
+                        return c;
+                }
                 c = this.X.CompareTo(other.X);
                 if (c != 0)
                     return c;
                 return this.Y.CompareTo(other.Y);
             }
 
+            #endregion
+
+            #region Equals, GetHashCode
+
+            public bool Equals(Fork other)
+            {
+                return other != null && this.CompareTo(other) == 0;
+            }
+
+            public override bool Equals(object obj)
+            {
+                return obj is Fork && this.CompareTo((Fork)obj) == 0;
+            }
+
+            public override int GetHashCode()
+            {
+                return this.ToString().GetHashCode();
+            }
+            
             #endregion
 
             #region ToString
@@ -241,6 +267,10 @@ namespace Sudoku
                 }
                 return base.ToString() + " (" + sb.ToString() + ")";
             }
+
+            #endregion
+
+            #region IEquatable<Fork> Members
 
             #endregion
         }
@@ -591,20 +621,18 @@ namespace Sudoku
         {
             // forks with 2 possibilities
             IList<Fork> forks = this.GetForks(table);
-            while (forks.Count > 0)
+            int i2val = 0;
+            while (true)
             {
-                // while control
-                Fork fk1 = null;
-                //
                 // look for fk1 'with only 2 possible values' (arbitrary choice!)
-                for (int i = 0; i < forks.Count; i++)
+                Fork fk1 = null;
+                while (i2val < forks.Count)
                 {
-                    if (forks[i].N_Values == 2)
-                    {
-                        fk1 = forks[i];
-                        forks.RemoveAt(i);
+                    if (forks[i2val].N_Values == 2)
+                        fk1 = forks[i2val];
+                    i2val++;
+                    if (fk1 != null)
                         break;
-                    }
                 }
                 if (fk1 == null) // failed
                     break;
@@ -612,39 +640,29 @@ namespace Sudoku
                 // look for fk2
                 // the only square in the same 3x3 with can assume both fk1 values
                 // if another square can assume one of fk1 values, fk2 <== null
-                Fork fk2 = null;
+                Dictionary<Fork, int> fks2 = new Dictionary<Fork,int>();
                 Square3x3 s33s = Square3x3.GetElement(Square3x3.GetIndex(fk1));
-                foreach (Square sq in s33s.Squares)
+                foreach (Fork f in forks)
                 {
-                    if (!sq.Equals(fk1))
+                    if ((!fk1.Equals(f)) && (s33s.Contains(f)))
                     {
-                        int i = forks.Count - 1;
-                        for (; i >= 0; i--)
-                        {
-                            if (forks[i].X == sq.X && forks[i].Y == sq.Y)
-                                break;
-                        }
-                        if (i != -1)
-                        {
-                            bool contains_0 = (Array.IndexOf(forks[i].Values, fk1.Values[0]) != -1),
-                                contains_1 = (Array.IndexOf(forks[i].Values, fk1.Values[1]) != -1);
-                            //
-                            if (contains_0 || contains_1)
-                            {
-                                if (fk2 != null)
-                                {
-                                    fk2 = null; // fk2 must be unique!
-                                    break;
-                                }
-                            }
-                            if (contains_0 && contains_1)
-                            {
-                                fk2 = forks[i];
-                            }
-                        }
+                        fks2[f] = 0;
+                        if (Array.IndexOf(f.Values, fk1.Values[0]) != -1)
+                            fks2[f]++;
+                        if (Array.IndexOf(f.Values, fk1.Values[1]) != -1)
+                            fks2[f]++;
                     }
                 }
-                if (fk2 != null)
+                int count_match = 0;
+                Fork fk2 = null;
+                foreach (KeyValuePair<Fork, int> pair in fks2)
+                {
+                    if (pair.Value > 0)
+                        count_match++;
+                    if (pair.Value == 2)
+                        fk2 = pair.Key;
+                }
+                if (count_match == 1) // fk2 must be unique!!!
                 {
                     // can look for solutions
                     List<SquareValued> solutions_candidate = new List<SquareValued>();
