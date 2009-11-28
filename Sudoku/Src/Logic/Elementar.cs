@@ -8,7 +8,7 @@ namespace Sudoku
 
     public class ElementarSolver : Solver
     {
-        #region costruttore
+        #region 'ctor
 
         public ElementarSolver(ushort[,] table)
         {
@@ -21,7 +21,7 @@ namespace Sudoku
 
         #endregion
 
-        #region tavola
+        #region table
 
         protected override void OnTableChanged()
         {
@@ -41,21 +41,22 @@ namespace Sudoku
 
         #endregion
 
-        #region passo di soluzione
+        #region solving step
 
         public override bool Step()
         {
             if (this.N_EmptySquares == 0 || this.LastComment.EndsWith(IMPOSSIBLE))
                 return false;
-
+            //
             // find solutions
             SquareValued[] solutions = new SquareValued[0];
+            string solutions_comment = string.Empty;
             EStepType type = 0;
             int k = 0;
             while (solutions.Length == 0 && k < this.StepTypes.Length)
             {
                 type = this.StepTypes[k]; // save type!
-                solutions = this.MyStep(type);
+                solutions = this.MyStep(type, out solutions_comment);
                 k++;
             }
             // manage solutions
@@ -66,7 +67,7 @@ namespace Sudoku
                 this.tbl[sol.X, sol.Y] = sol.Value;
             }
             // comment
-            this.AddComment(solutions, type);
+            this.AddComment(solutions, solutions_comment);
             // ok
             return true;
         }
@@ -82,6 +83,7 @@ namespace Sudoku
         {
             OneNumber,
             OneSquare,
+            PairInspection,
             Try
         }
 
@@ -93,20 +95,28 @@ namespace Sudoku
             (EStepType[])Enum.GetValues(typeof(EStepType));
 
 
-        private SquareValued[] MyStep(EStepType type)
+        private SquareValued[] MyStep(EStepType type, out string comment)
         {
             SquareValued[] array = new SquareValued[0];
+            comment = string.Empty;
             switch (type)
             {
                 case EStepType.OneNumber:
-                    array = this.StepOneNumber();
+                    comment = "unico numero";
+                    array = this.StepOneNumber(this.tbl);
                     break;
 
                 case EStepType.OneSquare:
-                    array = this.StepOneSquare();
+                    comment = "caselle forzate";
+                    array = this.StepOneSquare(this.tbl);
+                    break;
+
+                case EStepType.PairInspection:
+                    array = this.PairInspection(this.tbl, out comment);
                     break;
 
                 case EStepType.Try:
+                    comment = "tentativo";
                     SquareValued candidate = this.TryNext(0);
                     while (candidate == null && this.attempts.Count > 0)
                     {
@@ -128,7 +138,7 @@ namespace Sudoku
 
         #endregion
 
-        #region commenti
+        #region comments
 
         private const string IMPOSSIBLE = "impossibile continuare";
 
@@ -149,7 +159,7 @@ namespace Sudoku
             }
         }
 
-        private void AddComment(SquareValued[] squares, EStepType type)
+        private void AddComment(SquareValued[] squares, string message)
         {
             StringBuilder sb = new StringBuilder();
             sb.Append(this.comments.Count + 1);
@@ -160,22 +170,14 @@ namespace Sudoku
             {
                 foreach (SquareValued sq in squares)
                     sb.Append(sq).Append(" ");
-                switch (type)
-                {
-                    case EStepType.OneNumber: sb.Append("unico numero");
-                        break;
-                    case EStepType.OneSquare: sb.Append("caselle forzate");
-                        break;
-                    case EStepType.Try: sb.Append("tentativo");
-                        break;
-                }
+                sb.Append(message);
             }
             this.comments.Add(sb.ToString());
         }
 
         #endregion
 
-        #region 1. tentativi
+        #region tools for solving
 
         private class Fork : Square, IComparable<Fork>
         {
@@ -230,22 +232,23 @@ namespace Sudoku
 
             public override string ToString()
             {
-                StringBuilder sb = new StringBuilder(base.ToString());
+                StringBuilder sb = new StringBuilder();
                 foreach (ushort val in values)
                 {
-                    sb.Append(" ").Append(val);
+                    if (sb.Length > 0)
+                        sb.Append(",");
+                    sb.Append(val);
                 }
-                return sb.ToString();
+                return base.ToString() + " (" + sb.ToString() + ")";
             }
-            
+
             #endregion
         }
 
-        [Obsolete("Don't use: this.empties is not sorted!", true)]
-        private Fork GetForkFrom(ushort x, short y)
+        private Fork GetForkFrom(ushort[,] table, ushort x, short y)
         {
             Fork fk = null;
-            foreach (Square sq in this.empties)
+            foreach (Square sq in this.GetEmpties(table))
             {
                 if (sq.X >= x && sq.Y >= y)
                 {
@@ -257,34 +260,43 @@ namespace Sudoku
             {
                 for (ushort i = 1; i <= 9; i++)
                 {
-                    this.tbl[fk.X, fk.Y] = i;
-                    if (Definitions.TableIsLegal(this.tbl))
+                    table[fk.X, fk.Y] = i;
+                    if (Definitions.TableIsLegal(table))
                         fk.Add(i);
-                    this.tbl[fk.X, fk.Y] = 0;
+                    table[fk.X, fk.Y] = 0;
                 }
             }
             return fk;
         }
 
-        private Fork[] GetForks()
+        private IList<Fork> GetForks(ushort[,] table, int max_rank)
         {
             List<Fork> forks = new List<Fork>();
-            foreach (Square sq in this.empties)
+            foreach (Square sq in this.GetEmpties(table))
             {
                 Fork fk = new Fork(sq.X, sq.Y);
                 for (ushort i = 1; i <= 9; i++)
                 {
-                    this.tbl[sq.X, sq.Y] = i;
-                    if (Definitions.TableIsLegal(this.tbl))
+                    table[sq.X, sq.Y] = i;
+                    if (Definitions.TableIsLegal(table))
                         fk.Add(i);
-                    this.tbl[sq.X, sq.Y] = 0;
+                    table[sq.X, sq.Y] = 0;
                 }
-                if (fk.N_Values > 0)
+                if (fk.N_Values > 0 && fk.N_Values <= max_rank)
                     forks.Add(fk);
             }
             forks.Sort();
-            return forks.ToArray();
+            return forks;
         }
+
+        private IList<Fork> GetForks(ushort[,] table)
+        {
+            return this.GetForks(table, int.MaxValue);
+        }
+
+        #endregion
+
+        #region 1. tentativi
 
         private List<int> attempts = new List<int>();
 
@@ -295,8 +307,8 @@ namespace Sudoku
 
         private SquareValued TryNext(ushort min)
         {
-            Fork[] forks = this.GetForks();
-            if (forks.Length > 0)
+            IList<Fork> forks = this.GetForks(this.tbl);
+            if (forks.Count > 0)
             {
                 ushort sol_val = 0;
                 foreach (ushort fk_val in forks[0].Values)
@@ -337,20 +349,20 @@ namespace Sudoku
 
         #endregion
 
-        #region 2. numero unico in una certa casella
+        #region 2. the number is the one for that square
 
-        private SquareValued[] StepOneNumber()
+        private SquareValued[] StepOneNumber(ushort[,] table)
         {
             List<SquareValued> solutions = new List<SquareValued>();
-            foreach (Square sq in this.empties)
+            foreach (Square sq in this.GetEmpties(table))
             {
                 List<ushort> list = new List<ushort>();
                 for (ushort i = 1; i <= 9; i++)
                 {
-                    this.tbl[sq.X, sq.Y] = i;
-                    if (Definitions.TableIsLegal(this.tbl))
+                    table[sq.X, sq.Y] = i;
+                    if (Definitions.TableIsLegal(table))
                         list.Add(i);
-                    this.tbl[sq.X, sq.Y] = 0;
+                    table[sq.X, sq.Y] = 0;
                 }
                 if (list.Count == 1)
                 {
@@ -364,9 +376,9 @@ namespace Sudoku
 
         #endregion
 
-        #region 3. casella obbligata per un certo numero
+        #region 3. the square is the only possible for that number
 
-        private SquareValued[] StepOneSquare()
+        private SquareValued[] StepOneSquare(ushort[,] table)
         {
             List<SquareValued> solution = new List<SquareValued>();
             // possibilità
@@ -378,12 +390,12 @@ namespace Sudoku
             foreach (Possibility p in poss)
             {
                 // cerco i valori possibili
-                foreach (Square sq in this.empties)
+                foreach (Square sq in this.GetEmpties(table))
                 {
-                    this.tbl[sq.X, sq.Y] = p.Value;
-                    if (Definitions.TableIsLegal(this.tbl))
+                    table[sq.X, sq.Y] = p.Value;
+                    if (Definitions.TableIsLegal(table))
                         p.Add(sq.X, sq.Y);
-                    this.tbl[sq.X, sq.Y] = 0;
+                    table[sq.X, sq.Y] = 0;
                 }
                 // ho le soluzioni
                 foreach (Square sq1 in p.GetFilledSquares())
@@ -569,6 +581,114 @@ namespace Sudoku
             }
 
             #endregion
+        }
+        
+        #endregion
+
+        #region 4. apply simpler methods to 2 quasi-similar tables 
+
+        private SquareValued[] PairInspection(ushort[,] table, out string comment)
+        {
+            // forks with 2 possibilities
+            IList<Fork> forks = this.GetForks(table);
+            while (forks.Count > 0)
+            {
+                // while control
+                Fork fk1 = null;
+                //
+                // look for fk1 'with only 2 possible values' (arbitrary choice!)
+                for (int i = 0; i < forks.Count; i++)
+                {
+                    if (forks[i].N_Values == 2)
+                    {
+                        fk1 = forks[i];
+                        forks.RemoveAt(i);
+                        break;
+                    }
+                }
+                if (fk1 == null) // failed
+                    break;
+                //
+                // look for fk2
+                // the only square in the same 3x3 with can assume both fk1 values
+                // if another square can assume one of fk1 values, fk2 <== null
+                Fork fk2 = null;
+                Square3x3 s33s = Square3x3.GetElement(Square3x3.GetIndex(fk1));
+                foreach (Square sq in s33s.Squares)
+                {
+                    if (!sq.Equals(fk1))
+                    {
+                        int i = forks.Count - 1;
+                        for (; i >= 0; i--)
+                        {
+                            if (forks[i].X == sq.X && forks[i].Y == sq.Y)
+                                break;
+                        }
+                        if (i != -1)
+                        {
+                            bool contains_0 = (Array.IndexOf(forks[i].Values, fk1.Values[0]) != -1),
+                                contains_1 = (Array.IndexOf(forks[i].Values, fk1.Values[1]) != -1);
+                            //
+                            if (contains_0 || contains_1)
+                            {
+                                if (fk2 != null)
+                                {
+                                    fk2 = null; // fk2 must be unique!
+                                    break;
+                                }
+                            }
+                            if (contains_0 && contains_1)
+                            {
+                                fk2 = forks[i];
+                            }
+                        }
+                    }
+                }
+                if (fk2 != null)
+                {
+                    // can look for solutions
+                    List<SquareValued> solutions_candidate = new List<SquareValued>();
+                    // 1.
+                    // try with first value
+                    ushort[,] t1 = (ushort[,])table.Clone();
+                    t1[fk1.X, fk1.Y] = fk1.Values[0];
+                    t1[fk2.X, fk2.Y] = fk1.Values[1];
+                    solutions_candidate.AddRange(this.StepOneSquare(t1));
+                    // 2.
+                    // try with second value
+                    t1[fk1.X, fk1.Y] = fk1.Values[1];
+                    t1[fk2.X, fk2.Y] = fk1.Values[0];
+                    solutions_candidate.AddRange(this.StepOneSquare(t1));
+                    //
+                    List<SquareValued> solutions = new List<SquareValued>();
+                    foreach (SquareValued sqv in solutions_candidate)
+                    {
+                        // only solutions internal to 3x3 are valid
+                        if (s33s.Contains(sqv) && !solutions.Contains(sqv))
+                        {
+                            solutions.Add(sqv);
+                        }
+                    }
+                    if (solutions.Count > 0)
+                    {
+                        StringBuilder sb = new StringBuilder();
+                        sb.Append("essendo '");
+                        sb.Append(new Square(fk1.X, fk1.Y));
+                        sb.Append(" e ");
+                        sb.Append(new Square(fk2.X, fk2.Y));
+                        sb.Append("' = '");
+                        sb.Append(fk1.Values[0]);
+                        sb.Append(" o ");
+                        sb.Append(fk1.Values[1]);
+                        sb.Append("'");
+                        comment = sb.ToString();
+                        //
+                        return solutions.ToArray();
+                    }
+                }
+            }
+            comment = string.Empty;
+            return new SquareValued[0];
         }
         
         #endregion

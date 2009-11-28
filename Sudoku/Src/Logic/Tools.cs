@@ -26,10 +26,7 @@ namespace Sudoku
                     this.filled.Clear();
                     // caselle vuote
                     this.empties.Clear();
-                    for (ushort x = 0; x < 9; x++)
-                        for (ushort y = 0; y < 9; y++)
-                            if (this.tbl[x, y] == 0)
-                                this.empties.Add(new Square(x, y));
+                    this.empties.AddRange(this.GetEmpties(this.tbl));
                     // la tavola è cambiata
                     this.OnTableChanged();
                 }
@@ -40,6 +37,18 @@ namespace Sudoku
         { }
 
         protected List<Square> empties = new List<Square>();
+
+        protected IList<Square> GetEmpties(ushort[,] table)
+        {
+            List<Square> list = new List<Square>();
+            int x_len = table.GetLength(0),
+                y_len = table.GetLength(1);
+            for (ushort x = 0; x < x_len; x++)
+                for (ushort y = 0; y < y_len; y++)
+                    if (table[x, y] == 0)
+                        list.Add(new Square(x, y));
+            return list;
+        }
 
         public int N_EmptySquares
         {
