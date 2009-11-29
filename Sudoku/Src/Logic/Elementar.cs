@@ -221,16 +221,16 @@ namespace Sudoku
                 int c = count.CompareTo(other.values.Count);
                 if (c != 0)
                     return c;
+                c = base.CompareTo(other);
+                if (c != 0)
+                    return c;
                 for (int i = 0; i < count; i++)
                 {
                     c = this.values[i].CompareTo(other.values[i]);
                     if (c != 0)
                         return c;
                 }
-                c = this.X.CompareTo(other.X);
-                if (c != 0)
-                    return c;
-                return this.Y.CompareTo(other.Y);
+                return c;
             }
 
             #endregion
@@ -267,10 +267,6 @@ namespace Sudoku
                 }
                 return base.ToString() + " (" + sb.ToString() + ")";
             }
-
-            #endregion
-
-            #region IEquatable<Fork> Members
 
             #endregion
         }

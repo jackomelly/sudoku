@@ -190,7 +190,7 @@ namespace Sudoku
 
 
 
-    public class Square : IEquatable<Square>
+    public class Square : IComparable<Square>, IEquatable<Square>
     {
         #region costruttore
 
@@ -243,7 +243,21 @@ namespace Sudoku
         public override string ToString()
         {
             return map_string[this.x] + (this.y+1).ToString();
-        } 
+        }
+
+        #endregion
+
+        #region IComparable<Square> Members
+
+        public int CompareTo(Square other)
+        {
+            if (other == null)
+                return 1;
+            int c = this.X.CompareTo(other.X);
+            if (c != 0)
+                return c;
+            return this.Y.CompareTo(other.Y);
+        }
 
         #endregion
 
@@ -251,8 +265,17 @@ namespace Sudoku
 
         public bool Equals(Square other)
         {
-            return other != null
-                && this.x == other.x && this.y == other.y;
+            return (other != null) && (this.CompareTo(other) == 0);
+        }
+
+        public override bool Equals(object obj)
+        {
+            return (obj is Square) && (this.CompareTo((Square)obj) == 0);
+        }
+
+        public override int GetHashCode()
+        {
+            return this.ToString().GetHashCode();
         }
 
         #endregion
