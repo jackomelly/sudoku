@@ -6,6 +6,8 @@ namespace Sudoku
 
     public abstract class Board
     {
+        #region table
+
         protected ushort[,] tbl;
 
         public ushort[,] Table
@@ -14,7 +16,7 @@ namespace Sudoku
             set
             {
                 // nuova tavola
-                ushort[,] table_new = (value != null) 
+                ushort[,] table_new = (value != null)
                     ? value.Clone() as ushort[,]
                     : new ushort[9, 9];
                 // se è diversa
@@ -35,6 +37,33 @@ namespace Sudoku
 
         protected virtual void OnTableChanged()
         { }
+        
+        #endregion
+
+        #region tools
+
+        protected bool IsSolution(ushort[,] table, Square sq, ushort val)
+        {
+            return this.IsSolution(table, sq.X, sq.Y, val);
+        }
+
+        protected bool IsSolution(ushort[,] table, ushort x, ushort y, ushort val)
+        {
+            // save current value
+            ushort current = table[x, y];
+            // insert requested value
+            table[x, y] = val;
+            // test legality
+            bool res = (Definitions.TableIsLegal(table));
+            // restore old value
+            table[x, y] = current;
+            //
+            return res;
+        }
+        
+        #endregion
+
+        #region empty squares
 
         protected List<Square> empties = new List<Square>();
 
@@ -54,6 +83,10 @@ namespace Sudoku
         {
             get { return this.empties.Count; }
         }
+        
+        #endregion
+
+        #region filled squares
 
         protected List<SquareValued> filled = new List<SquareValued>();
 
@@ -72,6 +105,8 @@ namespace Sudoku
                 this.tbl[square.X, square.Y] = 0;
             }
         }
+        
+        #endregion
     }
 
 
@@ -242,7 +277,7 @@ namespace Sudoku
 
         public override string ToString()
         {
-            return map_string[this.x] + (this.y+1).ToString();
+            return map_string[this.y] + (this.x + 1).ToString();
         }
 
         #endregion

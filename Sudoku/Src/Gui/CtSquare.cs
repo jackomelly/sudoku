@@ -1,7 +1,8 @@
-using System;
+ï»¿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Data;
 using System.Text;
 using System.Windows.Forms;
@@ -11,115 +12,174 @@ namespace Sudoku.Gui
 
     public partial class CtSquare : UserControl
     {
-        #region costruttore
+        #region 'ctor
 
         public CtSquare()
         {
             InitializeComponent();
-        } 
-
+            //
+            SetStyle(ControlStyles.ResizeRedraw, true);
+            //
+            for (int i = 0; i < this.possible.Length; i++)
+            {
+                this.possible[i] = true;
+            }
+        }
+        
         #endregion
 
-        #region valore
+        #region property
 
+        private ushort value = 0;
+        [DefaultValue((ushort)0)]
         public ushort Value
         {
-            get
+            get { return this.value; }
+            set
             {
-                return this.textBox1.Text != string.Empty
-                    ? ushort.Parse(this.textBox1.Text)
-                    : (ushort)0;
-            }
-            set 
-            {
-                if (value < 1 || value > 9)
-                    this.textBox1.Text = string.Empty;
-                else
-                    this.textBox1.Text = value.ToString();
+                this.value = value;
+                this.Invalidate();
             }
         }
 
-        private void textBox1_KeyDown(object sender, KeyEventArgs e)
+        private bool show_value = true;
+        [DefaultValue(true)]
+        public bool ShowValue
         {
-            // l'evento non uscirà di qui!
-            e.SuppressKeyPress = true;
-            //
-            if (!this._readonly)
+            get { return this.show_value; }
+            set
             {
-                switch (e.KeyData)
+                this.show_value = value;
+                this.Invalidate();
+            }
+        }
+
+        private string value_string = string.Empty;
+        [DefaultValue("")]
+        public string ValueString
+        {
+            get { return this.value_string; }
+            set 
+            {
+                this.value_string = (value != null) ? value : string.Empty;
+                this.Invalidate();
+            }
+        }
+
+        private bool show_valuestring = true;
+        [DefaultValue(true)]
+        public bool ShowValueString
+        {
+            get { return this.show_valuestring; }
+            set
+            {
+                this.show_valuestring = value;
+                this.Invalidate();
+            }
+        }
+
+        private bool show_possible = false;
+        [DefaultValue(false)]
+        public bool ShowPossibleValues
+        {
+            get { return this.show_possible; }
+            set 
+            {
+                this.show_possible = value;
+                this.Invalidate();
+            }
+        }
+
+        /// <summary>
+        /// Array of boolean.
+        /// 0 : value 1 is possible.
+        /// [...]
+        /// i : value i+1 is possible.
+        /// </summary>
+        private bool[] possible = new bool[9];
+        
+        public bool IsPossible(ushort val)
+        {
+            int index = val - 1;
+            return (0 <= index && index < this.possible.Length)
+                ? this.possible[index]
+                : false;
+        }
+
+        public void IsPossible_set(ushort val, bool is_possible)
+        {
+            int index = val - 1;
+            if (0 <= index && index < this.possible.Length)
+            {
+                this.possible[index] = is_possible;
+                this.Invalidate();
+            }
+        }
+
+        #endregion
+
+        #region OnPaint
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            SizeF size;
+            Graphics g = e.Graphics;
+            Brush brush = new SolidBrush(this.ForeColor);
+            //
+            string s = null;
+            if (this.ShowValue)
+            {
+                if (this.Value != 0) s = this.Value.ToString();
+            }
+            else if (this.ShowValueString)
+            {
+                s = this.ValueString;
+            }
+            // (1) Value or ValueString
+            if (s != null)
+            {
+                // real size
+                size = g.MeasureString(s, this.Font);
+                // scale transform
+                g.ScaleTransform(this.Width / size.Width, this.Height / size.Height);
+                // draw
+                g.DrawString(s, this.Font, brush, 0, 0);
+                //
+                return;
+            }
+            // (2) Possible Values
+            if (this.ShowPossibleValues)
+            {
+                // parameters of scale
+                float scale_x = 0, scale_y = 0;
+                for (int i = 0; i < 9; i++)
                 {
-                    case Keys.Cancel:
-                    case Keys.Delete:
-                    case Keys.NumPad0:
-                    case Keys.D0:
-                        this.textBox1.Text = string.Empty;
-                        break;
-
-                    case Keys.NumPad1:
-                    case Keys.D1:
-                        this.textBox1.Text = "1";
-                        break;
-                    case Keys.NumPad2:
-                    case Keys.D2:
-                        this.textBox1.Text = "2";
-                        break;
-                    case Keys.NumPad3:
-                    case Keys.D3:
-                        this.textBox1.Text = "3";
-                        break;
-                    case Keys.NumPad4:
-                    case Keys.D4:
-                        this.textBox1.Text = "4";
-                        break;
-                    case Keys.NumPad5:
-                    case Keys.D5:
-                        this.textBox1.Text = "5";
-                        break;
-                    case Keys.NumPad6:
-                    case Keys.D6:
-                        this.textBox1.Text = "6";
-                        break;
-                    case Keys.NumPad7:
-                    case Keys.D7:
-                        this.textBox1.Text = "7";
-                        break;
-                    case Keys.NumPad8:
-                    case Keys.D8:
-                        this.textBox1.Text = "8";
-                        break;
-                    case Keys.NumPad9:
-                    case Keys.D9:
-                        this.textBox1.Text = "9";
-                        break;
-
-                    case Keys.Down:
-                    case Keys.Left:
-                        if (this.Value > 1)
-                            this.Value--;
-                        break;
-
-                    case Keys.Up:
-                    case Keys.Right:
-                        if (this.Value < 9)
-                            this.Value++;
-                        break;
+                    size = g.MeasureString((i + 1).ToString(), this.Font);
+                    if (scale_x < size.Width)
+                        scale_x = size.Width;
+                    if (scale_y < size.Height)
+                        scale_y = size.Height;
+                }
+                scale_x = this.Width / (3 * scale_x);
+                scale_y = this.Height / (3 * scale_y);
+                //
+                float x_inc = this.Width / 3, y_inc = this.Height / 3;
+                for (int i = 0; i < 9; i++)
+                {
+                    g.ResetTransform();
+                    // translate
+                    float translate_x = x_inc * (i % 3),
+                        translate_y = y_inc * ((i / 3) % 3);
+                    g.TranslateTransform(translate_x, translate_y);
+                    // scale
+                    g.ScaleTransform(scale_x, scale_y);
+                    //
+                    if (this.possible[i])
+                        g.DrawString((i + 1).ToString(), this.Font, brush, 0, 0);
                 }
             }
         }
-
-        #endregion
-
-        #region read only
-
-        private bool _readonly = false;
-
-        [DefaultValue(false)]
-        public bool ReadOnly
-        {
-            get { return this._readonly; }
-            set { this._readonly = value; }
-        }
-
+        
         #endregion
     }
 

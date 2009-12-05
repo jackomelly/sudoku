@@ -2,7 +2,7 @@
   <PropertyGroup>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
     <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
-    <ProductVersion>8.0.50727</ProductVersion>
+    <ProductVersion>9.0.21022</ProductVersion>
     <SchemaVersion>2.0</SchemaVersion>
     <ProjectGuid>{3427A712-A9F5-45D4-96B5-FCECFFF9B4EE}</ProjectGuid>
     <OutputType>WinExe</OutputType>
@@ -42,17 +42,35 @@
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Src\Gui\CtBoard.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Src\Gui\CtBoard.Designer.cs">
+      <DependentUpon>CtBoard.cs</DependentUpon>
+    </Compile>
     <Compile Include="Src\Gui\CtBoardGrid.cs">
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="Src\Gui\CtBoardGrid.Designer.cs">
       <DependentUpon>CtBoardGrid.cs</DependentUpon>
     </Compile>
+    <Compile Include="Src\Gui\CtSquare.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Src\Gui\CtSquare.Designer.cs">
+      <DependentUpon>CtSquare.cs</DependentUpon>
+    </Compile>
     <Compile Include="Src\Gui\Form1.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Src\Gui\Form1.Designer.cs">
       <DependentUpon>Form1.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Src\Gui\Form2.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Src\Gui\Form2.Designer.cs">
+      <DependentUpon>Form2.cs</DependentUpon>
     </Compile>
     <Compile Include="Src\Logic\Elementar.cs" />
     <Compile Include="Src\Logic\Tools.cs" />
@@ -66,6 +84,10 @@
       <LastGenOutput>Resources.Designer.cs</LastGenOutput>
       <SubType>Designer</SubType>
     </EmbeddedResource>
+    <EmbeddedResource Include="Src\Gui\CtBoard.resx">
+      <DependentUpon>CtBoard.cs</DependentUpon>
+      <SubType>Designer</SubType>
+    </EmbeddedResource>
     <EmbeddedResource Include="Src\Gui\CtBoardGrid.resx">
       <SubType>Designer</SubType>
       <DependentUpon>CtBoardGrid.cs</DependentUpon>
@@ -74,11 +96,16 @@
       <SubType>Designer</SubType>
       <DependentUpon>Form1.cs</DependentUpon>
     </EmbeddedResource>
+    <EmbeddedResource Include="Src\Gui\Form2.resx">
+      <DependentUpon>Form2.cs</DependentUpon>
+      <SubType>Designer</SubType>
+    </EmbeddedResource>
     <Compile Include="Properties\Resources.Designer.cs">
       <AutoGen>True</AutoGen>
       <DependentUpon>Resources.resx</DependentUpon>
       <DesignTime>True</DesignTime>
     </Compile>
+    <None Include="docs\sdk methods.pdf" />
     <None Include="Properties\Settings.settings">
       <Generator>SettingsSingleFileGenerator</Generator>
       <LastGenOutput>Settings.Designer.cs</LastGenOutput>

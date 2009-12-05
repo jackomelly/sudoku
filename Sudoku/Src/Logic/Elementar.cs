@@ -286,10 +286,8 @@ namespace Sudoku
             {
                 for (ushort i = 1; i <= 9; i++)
                 {
-                    table[fk.X, fk.Y] = i;
-                    if (Definitions.TableIsLegal(table))
+                    if (this.IsSolution(table, fk, i))
                         fk.Add(i);
-                    table[fk.X, fk.Y] = 0;
                 }
             }
             return fk;
@@ -303,10 +301,8 @@ namespace Sudoku
                 Fork fk = new Fork(sq.X, sq.Y);
                 for (ushort i = 1; i <= 9; i++)
                 {
-                    table[sq.X, sq.Y] = i;
-                    if (Definitions.TableIsLegal(table))
+                    if (this.IsSolution(table, sq, i))
                         fk.Add(i);
-                    table[sq.X, sq.Y] = 0;
                 }
                 if (fk.N_Values > 0 && fk.N_Values <= max_rank)
                     forks.Add(fk);
@@ -322,7 +318,7 @@ namespace Sudoku
 
         #endregion
 
-        #region 1. tentativi
+        #region 1. attempts
 
         private List<int> attempts = new List<int>();
 
@@ -385,10 +381,8 @@ namespace Sudoku
                 List<ushort> list = new List<ushort>();
                 for (ushort i = 1; i <= 9; i++)
                 {
-                    table[sq.X, sq.Y] = i;
-                    if (Definitions.TableIsLegal(table))
+                    if (this.IsSolution(table, sq, i))
                         list.Add(i);
-                    table[sq.X, sq.Y] = 0;
                 }
                 if (list.Count == 1)
                 {
@@ -418,10 +412,8 @@ namespace Sudoku
                 // cerco i valori possibili
                 foreach (Square sq in this.GetEmpties(table))
                 {
-                    table[sq.X, sq.Y] = p.Value;
-                    if (Definitions.TableIsLegal(table))
+                    if (this.IsSolution(table, sq, p.Value))
                         p.Add(sq.X, sq.Y);
-                    table[sq.X, sq.Y] = 0;
                 }
                 // ho le soluzioni
                 foreach (Square sq1 in p.GetFilledSquares())
@@ -497,7 +489,7 @@ namespace Sudoku
                         if (!this.sq33s.ContainsKey(i))
                             this.sq33s[i] = new List<Square>();
                         this.sq33s[i].Add(sq);
-
+                        //
                         break;
                     }
             }
