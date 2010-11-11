@@ -11,22 +11,21 @@ namespace Sudoku
 
     public partial class Form1 : Form
     {
-        #region costruttore
+        #region 'ctor
 
         public Form1()
         {
-            InitializeComponent();
-
+            this.InitializeComponent();
+            //
             this.Icon = Properties.Resources.sudoku1;
-
-            this.comboBox1.SelectedIndex = 0;
+            //
+            this.mi_solveExplain.Tag = typeof(MyElementar);
+            this.mi_solveBruteForce.Tag = typeof(MyBruteForce);
         }
 
         #endregion
 
-        #region solutori
-
-        private Solver solver = null;
+        #region solvers
 
         class MyBruteForce : BruteForceSolver
         {
@@ -116,78 +115,6 @@ namespace Sudoku
             #endregion
         }
 
-        private Solver GetSolver()
-        {
-            if (this.solver == null)
-            {
-                // segnalo la posizione come iniziale
-                this.ctBoard1.MarkCellsAsInitial();
-                // ricavo il solutore
-                switch (this.comboBox1.SelectedIndex)
-                {
-                    case 0:
-                        this.solver = new MyElementar(this.background1, this.ctBoard1.GetTable());
-                        break;
-                    case 1:
-                        this.solver = new MyBruteForce(this.background1, this.ctBoard1.GetTable());
-                        break;
-                }
-            }
-            else
-            {
-                if (this.solver is MyElementar)
-                {
-                    if (this.comboBox1.SelectedIndex == 1)
-                    {
-                        // --> forza bruta
-                        this.ClearSolution();
-                        this.solver = new MyBruteForce(this.background1, this.ctBoard1.GetTable());
-                    }
-                }
-                else if (this.solver is MyBruteForce)
-                {
-                    if (this.comboBox1.SelectedIndex == 0)
-                    {
-                        // --> elementare
-                        this.ClearSolution();
-                        this.solver = new MyElementar(this.background1, this.ctBoard1.GetTable());
-                    }
-                }
-            }
-            return this.solver;
-        }
-
-        private void ClearSolution()
-        {
-            this.ctBoard1.ResetTable();
-            this.ResetStructures();
-        }
-
-        #endregion
-
-        #region risolvi
-
-        private const string SOLVE = "Risolvi", STOP = "Arresta";
-
-        private void btn1_Click(object sender, EventArgs e)
-        {
-            if (this.background1.IsBusy)
-            {
-                this.background1.CancelAsync();
-                this.btn1.Text = SOLVE;
-            }
-            else
-            {
-                Solver slv = this.GetSolver();
-                if (!slv.SolveDone)
-                {
-                    this.btn1.Text = STOP;
-                    this.ctBoard1.ReadOnly = true;
-                    this.background1.RunWorkerAsync(slv);
-                }
-            }
-        }
-
         #endregion
 
         #region background
@@ -211,7 +138,7 @@ namespace Sudoku
             if (e.Result is Solver)
             {
                 Solver slv = e.Result as Solver;
-                this.ctBoard1.SetFilledSquares(slv.FilledSquares);
+                this.ctBoard.TableFillValues(slv.FilledSquares);
                 this.label1.Text = FormatTimeSpan(slv.SolvingTime);
                 this.label2.Text = slv.N_Steps.ToString("N0") + " passi";
             }
@@ -224,11 +151,11 @@ namespace Sudoku
                 ushort[][,] tables = e_slv.History;
                 int length = Math.Min(lines.Length, tables.Length);
                 for (int i = 0; i < length; i++)
-                    this.listBox1.Items.Insert(0, new MyStep(lines[i], tables[i]));
+                    this.listBox1.Items.Add(new MyStep(lines[i], tables[i]));
                 // tentativi e backtrack
                 this.label2.Text += ", " + e_slv.N_Attempts + " tentativi, " + e_slv.N_Backtracks + " backtrack";
             }
-            this.btn1.Text = SOLVE;
+            this.mi_break.Enabled = false;
         }
 
         static string FormatTimeSpan(TimeSpan span)
@@ -278,7 +205,9 @@ namespace Sudoku
                 get
                 {
                     if (this.table == null)
-                        return new ushort[9, 9];
+                    {
+                        this.table = new ushort[9, 9];
+                    }
                     return this.table;
                 }
                 set { this.table = value; }
@@ -298,28 +227,74 @@ namespace Sudoku
 
         #endregion
 
-        #region rivedere la soluzione
+        #region tools
 
-        private void listBox1_SelectedIndexChanged(object sender, EventArgs e)
+        private void ClearSolution()
         {
-            if (this.listBox1.SelectedItem is MyStep)
-            {
-                MyStep step = this.listBox1.SelectedItem as MyStep;
-                this.ctBoard1.SetTable(step.Table);
-            }
+            this.ctBoard.TableClearSolution();
+            this.ResetStructures();
+        }
+
+        private void ResetStructures()
+        {
+            this.ctBoard.ReadOnly = false;
+            this.progressbar1.Value = 0;
+            this.label1.Text = this.label2.Text = string.Empty;
+            this.listBox1.Items.Clear();
         }
 
         #endregion
 
-        #region menu
+        #region handlers
+
+        private void btnSolve_Click(object sender, EventArgs e)
+        {
+            if (!this.background1.IsBusy)
+            {
+                this.mi_break.Enabled = true;
+                //
+                // retrieve solver type
+                Type type = null;
+                if (sender is ToolStripItem)
+                {
+                    ToolStripItem item = (ToolStripItem)sender;
+                    if (item.Tag is Type)
+                    {
+                        type = item.Tag as Type;
+                    }
+                }
+                // create solver and start
+                if (type != null)
+                {
+                    this.ClearSolution();
+                    this.ctBoard.TableMarkAsInitial();
+                    //
+                    Solver slv = (Solver)Activator.CreateInstance(type,
+                        new object[] { this.background1, this.ctBoard.TableGet() });
+                    //
+                    if (!slv.SolveDone)
+                    {
+                        this.ctBoard.ReadOnly = true;
+                        this.background1.RunWorkerAsync(slv);
+                    }
+                }
+            }
+        }
+
+        private void btnBreak_Click(object sender, EventArgs e)
+        {
+            this.mi_break.Enabled = false;
+            //
+            this.background1.CancelAsync();
+        }
 
         private void mi_load_Click(object sender, EventArgs e)
         {
             if (this.openFileDialog1.ShowDialog() == DialogResult.OK)
             {
                 this.ResetStructures();
-                this.ctBoard1.ClearTable();
-                this.ctBoard1.SetTable(
+                this.ctBoard.TableReset();
+                this.ctBoard.TableSet(
                     Repository.Load(this.openFileDialog1.FileName));
             }
         }
@@ -327,12 +302,12 @@ namespace Sudoku
         private void mi_save_Click(object sender, EventArgs e)
         {
             if (this.saveFileDialog1.ShowDialog() == DialogResult.OK)
-                Repository.Save(this.saveFileDialog1.FileName, this.ctBoard1.GetTable());
+                Repository.Save(this.saveFileDialog1.FileName, this.ctBoard.TableGet());
         }
 
         private void mi_clear_Click(object sender, EventArgs e)
         {
-            this.ctBoard1.ClearTable();
+            this.ctBoard.TableReset();
             this.ResetStructures();
         }
 
@@ -341,14 +316,22 @@ namespace Sudoku
             this.ClearSolution();
         }
 
-        void ResetStructures()
+        private void listBox1_SelectedIndexChanged(object sender, EventArgs e)
         {
-            this.solver = null;
-            this.ctBoard1.ReadOnly = false;
-            this.btn1.Text = SOLVE;
-            this.progressbar1.Value = 0;
-            this.label1.Text = this.label2.Text = string.Empty;
-            this.listBox1.Items.Clear();
+            if (this.listBox1.SelectedItem is MyStep)
+            {
+                MyStep step = this.listBox1.SelectedItem as MyStep;
+                this.ctBoard.TableSet(step.Table);
+            }
+        }
+
+        private void miTableFont_Click(object sender, EventArgs e)
+        {
+            this.fontDialog1.Font = this.ctBoard.Font;
+            if (this.fontDialog1.ShowDialog() == DialogResult.OK)
+            {
+                this.ctBoard.Font = this.fontDialog1.Font;
+            }
         }
 
         #endregion

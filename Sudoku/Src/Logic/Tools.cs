@@ -277,7 +277,7 @@ namespace Sudoku
 
         public override string ToString()
         {
-            return map_string[this.y] + (this.x + 1).ToString();
+            return map_string[this.y] + map_string[this.x];
         }
 
         #endregion

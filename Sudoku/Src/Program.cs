@@ -1,9 +1,9 @@
 using System;
-using System.Collections.Generic;
 using System.Windows.Forms;
 
 namespace Sudoku
 {
+
     static class Program
     {
         /// <summary>
@@ -14,8 +14,13 @@ namespace Sudoku
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            //Application.Run(new Form1());
-            Application.Run(new Form2());
+            //
+            Form1 f = new Form1();
+            f.StartPosition = FormStartPosition.Manual;
+            f.Location = new System.Drawing.Point(78, 74);
+            //
+            Application.Run(f);
         }
     }
+
 }
