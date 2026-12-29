@@ -1,6 +1,4 @@
-using System;
 using System.Collections;
-using System.Collections.Generic;
 
 namespace Sudoku
 {
@@ -22,15 +20,15 @@ namespace Sudoku
 
         public static bool TableIsLegal(ushort[,] table)
         { 
-            // righe
+            // rows
             for (int i = 0; i < 9; i++)
                 if (!LineIsLegal(table, i))
                     return false;
-            // colonne
+            // columns
             for (int i = 0; i < 9; i++)
                 if (!ColumnIsLegal(table, i))
                     return false;
-            // riquadri
+            // boxes
             for (int i = 0; i < 9; i++)
                 if (!Square3IsLegal(ClipSquare3(table, i)))
                     return false;
@@ -152,7 +150,7 @@ namespace Sudoku
 
     public class Square3x3
     {
-        #region tutti i riquadri 3x3
+        #region all 3x3 boxes
 
         private static Dictionary<int, Square3x3> map = new Dictionary<int, Square3x3>();
 
@@ -188,7 +186,7 @@ namespace Sudoku
 
         #endregion
 
-        #region costruzione istanza
+        #region instance construction
 
         private Square3x3(ESquare3x3 name)
             : this((int)name)
@@ -196,7 +194,7 @@ namespace Sudoku
 
         private Square3x3(int index)
         {
-            this.Index = index;
+            Index = index;
         }
         
         #endregion
@@ -207,53 +205,53 @@ namespace Sudoku
 
         public int Index
         {
-            get { return this.index; }
+            get { return index; }
             private set
             {
                 if (value < 0)
-                    this.index = 0;
+                    index = 0;
                 else if (value > 8)
-                    this.index = 8;
+                    index = 8;
                 else
-                    this.index = value;
+                    index = value;
 
-                switch (this.index)
+                switch (index)
                 {
                     case 0:
-                        this.x_min = 0; this.x_max = 2;
-                        this.y_min = 0; this.y_max = 2;
+                        x_min = 0; x_max = 2;
+                        y_min = 0; y_max = 2;
                         break;
                     case 1:
-                        this.x_min = 0; this.x_max = 2;
-                        this.y_min = 3; this.y_max = 5;
+                        x_min = 0; x_max = 2;
+                        y_min = 3; y_max = 5;
                         break;
                     case 2:
-                        this.x_min = 0; this.x_max = 2;
-                        this.y_min = 6; this.y_max = 8;
+                        x_min = 0; x_max = 2;
+                        y_min = 6; y_max = 8;
                         break;
                     case 3:
-                        this.x_min = 3; this.x_max = 5;
-                        this.y_min = 0; this.y_max = 2;
+                        x_min = 3; x_max = 5;
+                        y_min = 0; y_max = 2;
                         break;
                     case 4:
-                        this.x_min = 3; this.x_max = 5;
-                        this.y_min = 3; this.y_max = 5;
+                        x_min = 3; x_max = 5;
+                        y_min = 3; y_max = 5;
                         break;
                     case 5:
-                        this.x_min = 3; this.x_max = 5;
-                        this.y_min = 6; this.y_max = 8;
+                        x_min = 3; x_max = 5;
+                        y_min = 6; y_max = 8;
                         break;
                     case 6:
-                        this.x_min = 6; this.x_max = 8;
-                        this.y_min = 0; this.y_max = 2;
+                        x_min = 6; x_max = 8;
+                        y_min = 0; y_max = 2;
                         break;
                     case 7:
-                        this.x_min = 6; this.x_max = 8;
-                        this.y_min = 3; this.y_max = 5;
+                        x_min = 6; x_max = 8;
+                        y_min = 3; y_max = 5;
                         break;
                     case 8:
-                        this.x_min = 6; this.x_max = 8;
-                        this.y_min = 6; this.y_max = 8;
+                        x_min = 6; x_max = 8;
+                        y_min = 6; y_max = 8;
                         break;
                 }
             }
@@ -261,7 +259,7 @@ namespace Sudoku
 
         public ESquare3x3 Name
         {
-            get { return (ESquare3x3)this.index; }
+            get { return (ESquare3x3)index; }
         }
 
 
@@ -269,12 +267,12 @@ namespace Sudoku
 
         public ushort X_Min
         {
-            get { return this.x_min; }
+            get { return x_min; }
         }
 
         public ushort X_Max
         {
-            get { return this.x_max; }
+            get { return x_max; }
         }
 
 
@@ -282,12 +280,12 @@ namespace Sudoku
 
         public ushort Y_Min
         {
-            get { return this.y_min; }
+            get { return y_min; }
         }
 
         public ushort Y_Max
         {
-            get { return this.y_max; }
+            get { return y_max; }
         }
 
 
@@ -297,8 +295,8 @@ namespace Sudoku
             {
                 Square[] sqs = new Square[9]; // (this.x_max - this.x_min + 1) * (this.y_max - this.y_min + 1)
                 int i=0;
-                for (ushort x = this.x_min; x <= this.x_max; x++)
-                    for (ushort y = this.y_min; y <= this.y_max; y++)
+                for (ushort x = x_min; x <= x_max; x++)
+                    for (ushort y = y_min; y <= y_max; y++)
                     {
                         sqs[i] = new Square(x, y);
                         i++;
@@ -309,12 +307,12 @@ namespace Sudoku
 
         #endregion
 
-        #region metodi
+        #region methods
 
         public bool Contains(Square square)
         {
-            return (square.X >= this.x_min && square.X <= this.x_max)
-                && (square.Y >= this.y_min && square.Y <= this.y_max);
+            return (square.X >= x_min && square.X <= x_max)
+                && (square.Y >= y_min && square.Y <= y_max);
         }
 
         #endregion

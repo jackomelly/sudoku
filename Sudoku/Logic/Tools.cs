@@ -1,7 +1,4 @@
-using System;
-using System.Collections.Generic;
-
-namespace Sudoku
+ï»¿namespace Sudoku
 {
 
     public abstract class Board
@@ -12,25 +9,25 @@ namespace Sudoku
 
         public ushort[,] Table
         {
-            get { return this.tbl; }
+            get { return tbl; }
             set
             {
-                // nuova tavola
+                // new board
                 ushort[,] table_new = (value != null)
                     ? value.Clone() as ushort[,]
                     : new ushort[9, 9];
-                // se è diversa
-                if (!Definitions.TableEquals(this.tbl, table_new))
+                // if it's different
+                if (!Definitions.TableEquals(tbl, table_new))
                 {
-                    // tavola
-                    this.tbl = table_new;
-                    // caselle piene
-                    this.filled.Clear();
-                    // caselle vuote
-                    this.empties.Clear();
-                    this.empties.AddRange(this.GetEmpties(this.tbl));
-                    // la tavola è cambiata
-                    this.OnTableChanged();
+                    // board
+                    tbl = table_new;
+                    // filled squares
+                    filled.Clear();
+                    // empty squares
+                    empties.Clear();
+                    empties.AddRange(GetEmpties(tbl));
+                    // the board has changed
+                    OnTableChanged();
                 }
             }
         }
@@ -44,7 +41,7 @@ namespace Sudoku
 
         protected bool IsSolution(ushort[,] table, Square sq, ushort val)
         {
-            return this.IsSolution(table, sq.X, sq.Y, val);
+            return IsSolution(table, sq.X, sq.Y, val);
         }
 
         protected bool IsSolution(ushort[,] table, ushort x, ushort y, ushort val)
@@ -81,7 +78,7 @@ namespace Sudoku
 
         public int N_EmptySquares
         {
-            get { return this.empties.Count; }
+            get { return empties.Count; }
         }
         
         #endregion
@@ -92,17 +89,17 @@ namespace Sudoku
 
         public SquareValued[] FilledSquares
         {
-            get { return this.filled.ToArray(); }
+            get { return filled.ToArray(); }
         }
 
         public virtual void Reset()
         {
-            while (this.filled.Count > 0)
+            while (filled.Count > 0)
             {
-                SquareValued square = this.filled[0];
-                this.filled.RemoveAt(0);
-                this.empties.Add(new Square(square.X, square.Y));
-                this.tbl[square.X, square.Y] = 0;
+                SquareValued square = filled[0];
+                filled.RemoveAt(0);
+                empties.Add(new Square(square.X, square.Y));
+                tbl[square.X, square.Y] = 0;
             }
         }
         
@@ -113,56 +110,56 @@ namespace Sudoku
 
     public abstract class Solver : Board
     {
-        #region tavola
+        #region board
 
         protected override void OnTableChanged()
         {
-            this.solving_time = TimeSpan.Zero;
-            this.n_steps = 0;
-            this.history.Clear();
-            this.goon = true;
+            solving_time = TimeSpan.Zero;
+            n_steps = 0;
+            history.Clear();
+            goon = true;
         }
 
         public override void Reset()
         {
             base.Reset();
-            this.solving_time = TimeSpan.Zero;
-            this.n_steps = 0;
-            this.history.Clear();
-            this.goon = true;
+            solving_time = TimeSpan.Zero;
+            n_steps = 0;
+            history.Clear();
+            goon = true;
         }
 
         #endregion
 
-        #region soluzione
+        #region solving
 
         private bool goon;
 
         public bool SolveDone
         {
-            get { return !this.goon; }
+            get { return !goon; }
         }
 
         public void Solve()
         {
-            if (this.goon)
+            if (goon)
             {
                 DateTime t0 = DateTime.Now;
-                bool cancel = false; // flag per interrompere la procedura
-                while (this.goon)
+                bool cancel = false; // flag to stop the procedure
+                while (goon)
                 {
-                    this.goon = this.Step();
-                    if (!this.goon)
+                    goon = Step();
+                    if (!goon)
                         break;
 
-                    this.n_steps++;
-                    if (this.with_history)
-                        this.history.Add(this.tbl.Clone() as ushort[,]);
-                    this.ReportProgress(ref cancel);
+                    n_steps++;
+                    if (with_history)
+                        history.Add(tbl.Clone() as ushort[,]);
+                    ReportProgress(ref cancel);
                     if (cancel)
                         break;
                 }
-                this.solving_time += DateTime.Now - t0;
+                solving_time += DateTime.Now - t0;
             }
         }
 
@@ -171,53 +168,53 @@ namespace Sudoku
 
         #endregion
 
-        #region passo di soluzione
+        #region solving step
 
         public abstract bool Step();
 
         #endregion
 
-        #region accessori
+        #region accessors
 
         protected TimeSpan solving_time = TimeSpan.Zero;
 
         public TimeSpan SolvingTime
         {
-            get { return this.solving_time; }
+            get { return solving_time; }
         }
 
         protected uint n_steps = 0;
 
         public uint N_Steps
         {
-            get { return this.n_steps; }
+            get { return n_steps; }
         }
 
         public int ProgressPercentage
         {
             get
             {
-                return (int)(100.0 * this.filled.Count / (this.filled.Count + this.empties.Count));
+                return (int)(100.0 * filled.Count / (filled.Count + empties.Count));
             }
         }
 
         #endregion
 
-        #region storia
+        #region history
 
         private bool with_history = true;
 
         public bool WithHistory
         {
-            get { return this.with_history; }
-            set { this.with_history = value; }
+            get { return with_history; }
+            set { with_history = value; }
         }
 
         private List<ushort[,]> history = new List<ushort[,]>();
 
         public ushort[][,] History
         {
-            get { return this.history.ToArray(); }
+            get { return history.ToArray(); }
         }
 
         #endregion
@@ -227,7 +224,7 @@ namespace Sudoku
 
     public class Square : IComparable<Square>, IEquatable<Square>
     {
-        #region costruttore
+        #region constructor
 
         public Square()
         { }
@@ -246,14 +243,14 @@ namespace Sudoku
 
         public ushort X
         {
-            get { return this.x; }
-            set { this.x = value; }
+            get { return x; }
+            set { x = value; }
         }
 
         public ushort Y
         {
-            get { return this.y; }
-            set { this.y = value; }
+            get { return y; }
+            set { y = value; }
         }
 
         #endregion
@@ -277,7 +274,7 @@ namespace Sudoku
 
         public override string ToString()
         {
-            return map_string[this.y] + map_string[this.x];
+            return map_string[y] + map_string[x];
         }
 
         #endregion
@@ -288,10 +285,10 @@ namespace Sudoku
         {
             if (other == null)
                 return 1;
-            int c = this.X.CompareTo(other.X);
+            int c = X.CompareTo(other.X);
             if (c != 0)
                 return c;
-            return this.Y.CompareTo(other.Y);
+            return Y.CompareTo(other.Y);
         }
 
         #endregion
@@ -300,17 +297,17 @@ namespace Sudoku
 
         public bool Equals(Square other)
         {
-            return (other != null) && (this.CompareTo(other) == 0);
+            return (other != null) && (CompareTo(other) == 0);
         }
 
         public override bool Equals(object obj)
         {
-            return (obj is Square) && (this.CompareTo((Square)obj) == 0);
+            return (obj is Square) && (CompareTo((Square)obj) == 0);
         }
 
         public override int GetHashCode()
         {
-            return this.ToString().GetHashCode();
+            return ToString().GetHashCode();
         }
 
         #endregion
@@ -320,7 +317,7 @@ namespace Sudoku
 
     public class SquareValued : Square, IEquatable<SquareValued>
     {
-        #region costruttore
+        #region constructor
 
         public SquareValued(ushort x, ushort y, ushort val)
             : base(x, y)
@@ -336,8 +333,8 @@ namespace Sudoku
 
         public ushort Value
         {
-            get { return this.val; }
-            set { this.val = value; }
+            get { return val; }
+            set { val = value; }
         } 
 
         #endregion
@@ -346,7 +343,7 @@ namespace Sudoku
 
         public override string ToString()
         {
-            return base.ToString() + "=" + this.val.ToString();
+            return base.ToString() + "=" + val.ToString();
         } 
 
         #endregion
@@ -356,7 +353,7 @@ namespace Sudoku
         public bool Equals(SquareValued other)
         {
             return base.Equals(other)
-                && this.val == other.val;
+                && val == other.val;
         }
 
         #endregion

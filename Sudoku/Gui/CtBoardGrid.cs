@@ -1,10 +1,4 @@
-using System;
-using System.Collections.Generic;
 using System.ComponentModel;
-using System.Drawing;
-using System.Data;
-using System.Text;
-using System.Windows.Forms;
 
 namespace Sudoku.Gui
 {
@@ -14,9 +8,9 @@ namespace Sudoku.Gui
 
         public CtBoardGrid()
         {
-            this.InitializeComponent();
+            InitializeComponent();
             //
-            this.TableInitialize();
+            TableInitialize();
         }
 
         #endregion
@@ -26,7 +20,7 @@ namespace Sudoku.Gui
         private void TableInitialize()
         {
             // check one of the conditions 'non-initialized'
-            if (this.dgv.ColumnCount > 0)
+            if (dgv.ColumnCount > 0)
                 return;
             //
             // default cell style
@@ -38,44 +32,44 @@ namespace Sudoku.Gui
             style.Format = "N0";
             style.Alignment = DataGridViewContentAlignment.MiddleCenter;
             style.WrapMode = DataGridViewTriState.False;
-            style.Font = this.Font;
-            this.dgv.DefaultCellStyle = style;
+            style.Font = Font;
+            dgv.DefaultCellStyle = style;
             //
             // columns
-            int dim = this.PreferredColumnWidth;
+            int dim = PreferredColumnWidth;
             for (int i = 0; i < 10; i++)
             {
                 DataGridViewTextBoxColumn c = new DataGridViewTextBoxColumn();
                 c.Width = dim;
                 c.DividerWidth = (i == 0 || i == 3 || i == 6) ? 1 : 0;
                 c.MaxInputLength = 1;
-                this.dgv.Columns.Add(c);
+                dgv.Columns.Add(c);
             }
             //
             // rows
-            dim = this.PreferredRowHeight;
+            dim = PreferredRowHeight;
             for (int i = 0; i < 10; i++)
             {
                 DataGridViewRow r = new DataGridViewRow();
                 r.Height = dim;
                 r.DividerHeight = (i == 0 || i == 3 || i == 6) ? 1 : 0;
-                this.dgv.Rows.Add(r);
+                dgv.Rows.Add(r);
             }
             //
             // coordinates: read-only!
-            this.dgv.Columns[0].ReadOnly = true;
-            this.dgv.Rows[0].ReadOnly = true;
+            dgv.Columns[0].ReadOnly = true;
+            dgv.Rows[0].ReadOnly = true;
             //
             // write down coordinate values
             char[] coord = new char[] { 'a','b','c','d','e','f','g','h','i' };
             for (int i = 0; i < coord.Length; i++)
             {
-                this.dgv[i + 1, 0].Value = coord[i];
-                this.dgv[0, i + 1].Value = coord[i];
+                dgv[i + 1, 0].Value = coord[i];
+                dgv[0, i + 1].Value = coord[i];
             }
             //
             // cell styles
-            this.CellStyleRefresh();
+            CellStyleRefresh();
         }
 
         public ushort[,] TableGet()
@@ -85,7 +79,7 @@ namespace Sudoku.Gui
             {
                 for (int y = 0; y < 9; y++)
                 {
-                    object obj = this.dgv[y + 1, x + 1].Value;
+                    object obj = dgv[y + 1, x + 1].Value;
                     if (obj is string)
                     {
                         string s = (string)obj;
@@ -112,11 +106,11 @@ namespace Sudoku.Gui
                     for (int y = 0; y < 9; y++)
                     {
                         ushort val = table[x, y];
-                        this.dgv[y + 1, x + 1].Value = (val > 0) ? val.ToString() : null;
+                        dgv[y + 1, x + 1].Value = (val > 0) ? val.ToString() : null;
                     }
                 }
             }
-            this.dgv.ClearSelection();
+            dgv.ClearSelection();
         }
 
         // private reference squares
@@ -134,8 +128,8 @@ namespace Sudoku.Gui
             {
                 for (int y = 0; y < 9; y++)
                 {
-                    this._locked_sq[x, y] = 0;
-                    object obj = this.dgv[y + 1, x + 1].Value;
+                    _locked_sq[x, y] = 0;
+                    object obj = dgv[y + 1, x + 1].Value;
                     if (obj is string)
                     {
                         string s = (string)obj;
@@ -143,19 +137,19 @@ namespace Sudoku.Gui
                         {
                             try
                             {
-                                this._locked_sq[x, y] = ushort.Parse(s);
+                                _locked_sq[x, y] = ushort.Parse(s);
                             }
                             catch
                             {
                                 // maybe the string is not a digit
                                 //  (can happen when user change Font...)
-                                this.dgv[y + 1, x + 1].Value = null;
+                                dgv[y + 1, x + 1].Value = null;
                             }
                         }
                     }
                 }
             }
-            this.CellStyleRefresh();
+            CellStyleRefresh();
         }
 
         public void TableClearSolution()
@@ -165,10 +159,10 @@ namespace Sudoku.Gui
             {
                 for (int y = 0; y < 9; y++)
                 {
-                    ushort? val = this._locked_sq[x, y];
+                    ushort? val = _locked_sq[x, y];
                     if (val.HasValue && val.Value == 0)
                     {
-                        this.dgv[y + 1, x + 1].Value = null;
+                        dgv[y + 1, x + 1].Value = null;
                     }
                 }
             }
@@ -182,11 +176,11 @@ namespace Sudoku.Gui
             {
                 for (int y = 0; y < 9; y++)
                 {
-                    this._locked_sq[x, y] = null;
-                    this.dgv[y + 1, x + 1].Value = null;
+                    _locked_sq[x, y] = null;
+                    dgv[y + 1, x + 1].Value = null;
                 }
             }
-            this.CellStyleRefresh();
+            CellStyleRefresh();
         }
 
         public void TableFillValues(SquareValued[] sqvs)
@@ -195,7 +189,7 @@ namespace Sudoku.Gui
             {
                 ushort val = sqv.Value;
                 if (val > 0)
-                    this.dgv[sqv.Y + 1, sqv.X + 1].Value = val.ToString();
+                    dgv[sqv.Y + 1, sqv.X + 1].Value = val.ToString();
             }
         }
 
@@ -207,11 +201,11 @@ namespace Sudoku.Gui
         {
             base.OnFontChanged(e);
             //
-            this.dgv.Font = this.Font;
+            dgv.Font = Font;
             //
-            if (this.dgv.ColumnCount > 0 && this.dgv.RowCount > 0)
+            if (dgv.ColumnCount > 0 && dgv.RowCount > 0)
             {
-                this.CellStyleRefresh();
+                CellStyleRefresh();
             }
         }
 
@@ -243,23 +237,23 @@ namespace Sudoku.Gui
             //  - == 0: solution style (will be filled during solving)
             //
             DataGridViewCellStyle
-                init = this.dgv.DefaultCellStyle,
-                coord = this.CreateCellStyle(this.dgv.DefaultCellStyle, 0),
-                locked = this.CreateCellStyle(this.dgv.DefaultCellStyle, 1),
-                solution = this.CreateCellStyle(this.dgv.DefaultCellStyle, 2);
+                init = dgv.DefaultCellStyle,
+                coord = CreateCellStyle(dgv.DefaultCellStyle, 0),
+                locked = CreateCellStyle(dgv.DefaultCellStyle, 1),
+                solution = CreateCellStyle(dgv.DefaultCellStyle, 2);
             //
-            for (int x = 0; x < this.dgv.ColumnCount; x++)
+            for (int x = 0; x < dgv.ColumnCount; x++)
             {
-                for (int y = 0; y < this.dgv.RowCount; y++)
+                for (int y = 0; y < dgv.RowCount; y++)
                 {
                     if (x == 0 || y == 0)
                     {
-                        this.dgv[y, x].Style = coord;
+                        dgv[y, x].Style = coord;
                     }
                     else
                     {
-                        ushort? val = this._locked_sq[x - 1, y - 1];
-                        this.dgv[y, x].Style = (val.HasValue)
+                        ushort? val = _locked_sq[x - 1, y - 1];
+                        dgv[y, x].Style = (val.HasValue)
                             ? ((val.Value != 0) ? locked : solution)
                             : init;
                     }
@@ -277,20 +271,20 @@ namespace Sudoku.Gui
             get
             {
                 // NB: exclude coordinates!
-                if (dgv.ColumnCount > 1 && this.dgv.RowCount > 1)
+                if (dgv.ColumnCount > 1 && dgv.RowCount > 1)
                 {
-                    return this.dgv[1, 1].ReadOnly;
+                    return dgv[1, 1].ReadOnly;
                 }
                 return true;
             }
             set
             {
                 // NB: exclude coordinates!
-                for (int x = 1; x < this.dgv.ColumnCount; x++)
+                for (int x = 1; x < dgv.ColumnCount; x++)
                 {
-                    for (int y = 1; y < this.dgv.RowCount; y++)
+                    for (int y = 1; y < dgv.RowCount; y++)
                     {
-                        this.dgv[y, x].ReadOnly = value;
+                        dgv[y, x].ReadOnly = value;
                     }
                 }
             }
@@ -303,12 +297,12 @@ namespace Sudoku.Gui
 
         private int PreferredRowHeight
         {
-            get { return (this.dgv.Height - 3 * this.DividerSize) / 10; }
+            get { return (dgv.Height - 3 * DividerSize) / 10; }
         }
 
         private int PreferredColumnWidth
         {
-            get { return (this.dgv.Width - 3 * this.DividerSize) / 10; }
+            get { return (dgv.Width - 3 * DividerSize) / 10; }
         }
 
         #endregion
@@ -317,7 +311,7 @@ namespace Sudoku.Gui
 
         private void dgw_CellValidated(object sender, DataGridViewCellEventArgs e)
         {
-            DataGridViewCell cell = this.dgv[e.ColumnIndex, e.RowIndex];
+            DataGridViewCell cell = dgv[e.ColumnIndex, e.RowIndex];
             if (cell.Value is string)
             {
                 string s = (string)cell.Value;
@@ -345,20 +339,20 @@ namespace Sudoku.Gui
 
         private void dgw_Leave(object sender, EventArgs e)
         {
-            this.dgv.ClearSelection();
+            dgv.ClearSelection();
         }
 
         private void dgw_Resize(object sender, EventArgs e)
         {
             // width
-            int w = this.PreferredColumnWidth;
-            foreach (DataGridViewColumn c in this.dgv.Columns)
+            int w = PreferredColumnWidth;
+            foreach (DataGridViewColumn c in dgv.Columns)
             {
                 c.Width = w;
             }
             // height
-            int h = this.PreferredRowHeight;
-            foreach (DataGridViewRow r in this.dgv.Rows)
+            int h = PreferredRowHeight;
+            foreach (DataGridViewRow r in dgv.Rows)
             {
                 r.Height = h;
             }

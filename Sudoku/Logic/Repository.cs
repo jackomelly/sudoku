@@ -1,8 +1,4 @@
-using System;
-using System.IO;
-using System.Text;
-
-namespace Sudoku
+ï»¿namespace Sudoku
 {
 
     static class Repository
@@ -25,8 +21,8 @@ namespace Sudoku
                             if (line != null && line != string.Empty)
                             {
                                 // 1
-                                // ipotizzo l'unicità del separatore
-                                // esempio: "a| . . 7 | . . 1 | . . 2 | "
+                                // assuming the separator is unique
+                                // example: "a| . . 7 | . . 1 | . . 2 | "
                                 int y = 0, i = 0;
                                 while (y < 9 && i < line.Length)
                                 {
@@ -40,15 +36,15 @@ namespace Sudoku
                                         y++;
                                     }
                                 }
-                                // per passare alla riga successiva,
-                                //  devo essere certo che in line c'era almeno un separatore o un numero
+                                // to move on to the next line,
+                                //  I must be sure that this line had at least one separator or one digit
                                 if (y > 0)
                                     x++;
 
                                 // 2
                                 /*
-                                // ipotizzo una riga del tipo: ..7..1..2 oppure **7**1**2
-                                // (il separatore può essere diverso anche nella stessa riga)
+                                // assuming a line like: ..7..1..2 or **7**1**2
+                                // (the separator can even be different within the same line)
                                 line = line.Replace(" ", string.Empty);
                                 for (int y = 0; y < 9; y++)
                                 {
@@ -56,7 +52,7 @@ namespace Sudoku
                                     if (Char.IsDigit(ch))
                                         table[x, y] = ushort.Parse(new string(ch, 1));
                                 }
-                                // riga successiva
+                                // next line
                                 x++;
                                 */
                             }

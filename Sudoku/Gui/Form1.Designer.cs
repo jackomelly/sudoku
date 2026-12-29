@@ -88,14 +88,14 @@ namespace Sudoku
             // 
             this.mi_load.Name = "mi_load";
             this.mi_load.Size = new System.Drawing.Size(167, 22);
-            this.mi_load.Text = "Apri...";
+            this.mi_load.Text = "Open...";
             this.mi_load.Click += new System.EventHandler(this.mi_load_Click);
             // 
             // mi_save
             // 
             this.mi_save.Name = "mi_save";
             this.mi_save.Size = new System.Drawing.Size(167, 22);
-            this.mi_save.Text = "Salva con nome...";
+            this.mi_save.Text = "Save as...";
             this.mi_save.Click += new System.EventHandler(this.mi_save_Click);
             // 
             // mi_tools
@@ -113,20 +113,20 @@ namespace Sudoku
             this.mi_options});
             this.mi_tools.Name = "mi_tools";
             this.mi_tools.Size = new System.Drawing.Size(66, 20);
-            this.mi_tools.Text = "Strumenti";
+            this.mi_tools.Text = "Tools";
             // 
             // mi_solveExplain
             // 
             this.mi_solveExplain.Name = "mi_solveExplain";
             this.mi_solveExplain.Size = new System.Drawing.Size(177, 22);
-            this.mi_solveExplain.Text = "Risolvi e spiega";
+            this.mi_solveExplain.Text = "Solve and explain";
             this.mi_solveExplain.Click += new System.EventHandler(this.btnSolve_Click);
             // 
             // mi_solveBruteForce
             // 
             this.mi_solveBruteForce.Name = "mi_solveBruteForce";
             this.mi_solveBruteForce.Size = new System.Drawing.Size(177, 22);
-            this.mi_solveBruteForce.Text = "Risolvi (forza bruta)";
+            this.mi_solveBruteForce.Text = "Solve (brute force)";
             this.mi_solveBruteForce.Click += new System.EventHandler(this.btnSolve_Click);
             // 
             // toolStripSeparator3
@@ -139,7 +139,7 @@ namespace Sudoku
             this.mi_break.Enabled = false;
             this.mi_break.Name = "mi_break";
             this.mi_break.Size = new System.Drawing.Size(177, 22);
-            this.mi_break.Text = "Interrompi";
+            this.mi_break.Text = "Break";
             this.mi_break.Click += new System.EventHandler(this.btnBreak_Click);
             // 
             // toolStripSeparator2
@@ -151,7 +151,7 @@ namespace Sudoku
             // 
             this.mi_clear_solution.Name = "mi_clear_solution";
             this.mi_clear_solution.Size = new System.Drawing.Size(177, 22);
-            this.mi_clear_solution.Text = "Rimuovi soluzione";
+            this.mi_clear_solution.Text = "Clear solution";
             this.mi_clear_solution.Click += new System.EventHandler(this.mi_clear_solution_Click);
             // 
             // toolStripSeparator1
@@ -163,7 +163,7 @@ namespace Sudoku
             // 
             this.mi_clear.Name = "mi_clear";
             this.mi_clear.Size = new System.Drawing.Size(177, 22);
-            this.mi_clear.Text = "Cancella tavola";
+            this.mi_clear.Text = "Clear board";
             this.mi_clear.Click += new System.EventHandler(this.mi_clear_Click);
             // 
             // toolStripSeparator4
@@ -177,13 +177,13 @@ namespace Sudoku
             this.miFontTable});
             this.mi_options.Name = "mi_options";
             this.mi_options.Size = new System.Drawing.Size(177, 22);
-            this.mi_options.Text = "Opzioni";
+            this.mi_options.Text = "Options";
             // 
             // miFontTable
             // 
             this.miFontTable.Name = "miFontTable";
             this.miFontTable.Size = new System.Drawing.Size(144, 22);
-            this.miFontTable.Text = "Font tavola...";
+            this.miFontTable.Text = "Board font...";
             this.miFontTable.Click += new System.EventHandler(this.miTableFont_Click);
             // 
             // openFileDialog1
@@ -273,7 +273,7 @@ namespace Sudoku
             this.label3.Name = "label3";
             this.label3.Size = new System.Drawing.Size(119, 12);
             this.label3.TabIndex = 2;
-            this.label3.Text = "Soluzione passo passo";
+            this.label3.Text = "Step-by-step solution";
             // 
             // listBox1
             // 

@@ -1,7 +1,4 @@
-using System;
-using System.Text;
-using System.Collections;
-using System.Collections.Generic;
+ï»¿using System.Text;
 
 namespace Sudoku
 {
@@ -12,7 +9,7 @@ namespace Sudoku
 
         public ElementarSolver(ushort[,] table)
         {
-            this.Table = table;
+            Table = table;
         }
 
         public ElementarSolver()
@@ -26,17 +23,17 @@ namespace Sudoku
         protected override void OnTableChanged()
         {
             base.OnTableChanged();
-            this.comments.Clear();
-            this.attempts.Clear();
-            this.n_backtrack = 0;
+            comments.Clear();
+            attempts.Clear();
+            n_backtrack = 0;
         }
 
         public override void Reset()
         {
             base.Reset();
-            this.comments.Clear();
-            this.attempts.Clear();
-            this.n_backtrack = 0;
+            comments.Clear();
+            attempts.Clear();
+            n_backtrack = 0;
         }
 
         #endregion
@@ -45,7 +42,7 @@ namespace Sudoku
 
         public override bool Step()
         {
-            if (this.N_EmptySquares == 0 || this.LastComment.EndsWith(IMPOSSIBLE))
+            if (N_EmptySquares == 0 || LastComment.EndsWith(IMPOSSIBLE))
                 return false;
             //
             // find solutions
@@ -53,21 +50,21 @@ namespace Sudoku
             string solutions_comment = string.Empty;
             EStepType type = 0;
             int k = 0;
-            while (solutions.Length == 0 && k < this.StepTypes.Length)
+            while (solutions.Length == 0 && k < StepTypes.Length)
             {
-                type = this.StepTypes[k]; // save type!
-                solutions = this.MyStep(type, out solutions_comment);
+                type = StepTypes[k]; // save type!
+                solutions = MyStep(type, out solutions_comment);
                 k++;
             }
             // manage solutions
             foreach (SquareValued sol in solutions)
             {
-                this.empties.Remove(sol);
-                this.filled.Add(sol);
-                this.tbl[sol.X, sol.Y] = sol.Value;
+                empties.Remove(sol);
+                filled.Add(sol);
+                tbl[sol.X, sol.Y] = sol.Value;
             }
             // comment
-            this.AddComment(solutions, solutions_comment);
+            AddComment(solutions, solutions_comment);
             // ok
             return true;
         }
@@ -102,34 +99,34 @@ namespace Sudoku
             switch (type)
             {
                 case EStepType.OneNumber:
-                    comment = "unico numero";
-                    array = this.StepOneNumber(this.tbl);
+                    comment = "only possible number";
+                    array = StepOneNumber(tbl);
                     break;
 
                 case EStepType.OneSquare:
-                    comment = "caselle forzate";
-                    array = this.StepOneSquare(this.tbl);
+                    comment = "forced squares";
+                    array = StepOneSquare(tbl);
                     break;
 
                 case EStepType.PairInspection:
-                    array = this.PairInspection(this.tbl, out comment);
+                    array = PairInspection(tbl, out comment);
                     break;
 
                 case EStepType.Try:
-                    comment = "tentativo";
-                    SquareValued candidate = this.TryNext(0);
-                    while (candidate == null && this.attempts.Count > 0)
+                    comment = "trial";
+                    SquareValued candidate = TryNext(0);
+                    while (candidate == null && attempts.Count > 0)
                     {
                         // back-track
-                        SquareValued last_try = this.Backtrack(this.attempts[0]);
-                        this.attempts.RemoveAt(0);
+                        SquareValued last_try = Backtrack(attempts[0]);
+                        attempts.RemoveAt(0);
                         if (last_try.Value < 9)
-                            candidate = this.TryNext(last_try.Value);
+                            candidate = TryNext(last_try.Value);
                     }
                     if (candidate != null)
                     {
                         array = new SquareValued[] { candidate };
-                        this.attempts.Insert(0, this.filled.Count);
+                        attempts.Insert(0, filled.Count);
                     }
                     break;
             }
@@ -140,29 +137,29 @@ namespace Sudoku
 
         #region comments
 
-        private const string IMPOSSIBLE = "impossibile continuare";
+        private const string IMPOSSIBLE = "cannot continue";
 
         private List<string> comments = new List<string>();
 
         public string[] Comments
         {
-            get { return this.comments.ToArray(); }
+            get { return comments.ToArray(); }
         }
 
         public string LastComment
         {
             get
             {
-                if (this.comments.Count == 0)
+                if (comments.Count == 0)
                     return string.Empty;
-                return this.comments[this.comments.Count - 1];
+                return comments[comments.Count - 1];
             }
         }
 
         private void AddComment(SquareValued[] squares, string message)
         {
             StringBuilder sb = new StringBuilder();
-            sb.Append(this.comments.Count + 1);
+            sb.Append(comments.Count + 1);
             sb.Append(". ");
             if (squares.Length == 0)
                 sb.Append(IMPOSSIBLE);
@@ -172,7 +169,7 @@ namespace Sudoku
                     sb.Append(sq).Append(" ");
                 sb.Append(message);
             }
-            this.comments.Add(sb.ToString());
+            comments.Add(sb.ToString());
         }
 
         #endregion
@@ -181,7 +178,7 @@ namespace Sudoku
 
         private class Fork : Square, IComparable<Fork>, IEquatable<Fork>
         {
-            #region costruttore
+            #region constructor
 
             public Fork(ushort x, ushort y)
                 : base(x, y)
@@ -189,18 +186,18 @@ namespace Sudoku
 
             #endregion
 
-            #region possibilità
+            #region possibilities
 
             List<ushort> values = new List<ushort>();
 
             public ushort[] Values
             {
-                get { return this.values.ToArray(); }
+                get { return values.ToArray(); }
             }
 
             public int N_Values
             {
-                get { return this.values.Count; }
+                get { return values.Count; }
             }
 
             public void Add(ushort val)
@@ -217,7 +214,7 @@ namespace Sudoku
             {
                 if (other == null)
                     return 1;
-                int count = this.values.Count;
+                int count = values.Count;
                 int c = count.CompareTo(other.values.Count);
                 if (c != 0)
                     return c;
@@ -226,7 +223,7 @@ namespace Sudoku
                     return c;
                 for (int i = 0; i < count; i++)
                 {
-                    c = this.values[i].CompareTo(other.values[i]);
+                    c = values[i].CompareTo(other.values[i]);
                     if (c != 0)
                         return c;
                 }
@@ -239,17 +236,17 @@ namespace Sudoku
 
             public bool Equals(Fork other)
             {
-                return other != null && this.CompareTo(other) == 0;
+                return other != null && CompareTo(other) == 0;
             }
 
             public override bool Equals(object obj)
             {
-                return obj is Fork && this.CompareTo((Fork)obj) == 0;
+                return obj is Fork && CompareTo((Fork)obj) == 0;
             }
 
             public override int GetHashCode()
             {
-                return this.ToString().GetHashCode();
+                return ToString().GetHashCode();
             }
             
             #endregion
@@ -274,7 +271,7 @@ namespace Sudoku
         private Fork GetForkFrom(ushort[,] table, ushort x, short y)
         {
             Fork fk = null;
-            foreach (Square sq in this.GetEmpties(table))
+            foreach (Square sq in GetEmpties(table))
             {
                 if (sq.X >= x && sq.Y >= y)
                 {
@@ -286,7 +283,7 @@ namespace Sudoku
             {
                 for (ushort i = 1; i <= 9; i++)
                 {
-                    if (this.IsSolution(table, fk, i))
+                    if (IsSolution(table, fk, i))
                         fk.Add(i);
                 }
             }
@@ -296,12 +293,12 @@ namespace Sudoku
         private IList<Fork> GetForks(ushort[,] table, int max_rank)
         {
             List<Fork> forks = new List<Fork>();
-            foreach (Square sq in this.GetEmpties(table))
+            foreach (Square sq in GetEmpties(table))
             {
                 Fork fk = new Fork(sq.X, sq.Y);
                 for (ushort i = 1; i <= 9; i++)
                 {
-                    if (this.IsSolution(table, sq, i))
+                    if (IsSolution(table, sq, i))
                         fk.Add(i);
                 }
                 if (fk.N_Values > 0 && fk.N_Values <= max_rank)
@@ -313,7 +310,7 @@ namespace Sudoku
 
         private IList<Fork> GetForks(ushort[,] table)
         {
-            return this.GetForks(table, int.MaxValue);
+            return GetForks(table, int.MaxValue);
         }
 
         #endregion
@@ -324,12 +321,12 @@ namespace Sudoku
 
         public int N_Attempts
         {
-            get { return this.attempts.Count; }
+            get { return attempts.Count; }
         }
 
         private SquareValued TryNext(ushort min)
         {
-            IList<Fork> forks = this.GetForks(this.tbl);
+            IList<Fork> forks = GetForks(tbl);
             if (forks.Count > 0)
             {
                 ushort sol_val = 0;
@@ -351,21 +348,21 @@ namespace Sudoku
 
         public int N_Backtracks
         {
-            get { return this.n_backtrack; }
+            get { return n_backtrack; }
         }
 
         private SquareValued Backtrack(int pos)
         {
             SquareValued last = null;
-            while (this.filled.Count > pos)
+            while (filled.Count > pos)
             {
-                last = this.filled[this.filled.Count - 1];
-                this.filled.RemoveAt(this.filled.Count - 1);
-                this.empties.Insert(0, new Square(last.X, last.Y));
-                this.tbl[last.X, last.Y] = 0;
+                last = filled[filled.Count - 1];
+                filled.RemoveAt(filled.Count - 1);
+                empties.Insert(0, new Square(last.X, last.Y));
+                tbl[last.X, last.Y] = 0;
             }
             if (last != null)
-                this.n_backtrack++;
+                n_backtrack++;
             return last;
         }
 
@@ -376,18 +373,18 @@ namespace Sudoku
         private SquareValued[] StepOneNumber(ushort[,] table)
         {
             List<SquareValued> solutions = new List<SquareValued>();
-            foreach (Square sq in this.GetEmpties(table))
+            foreach (Square sq in GetEmpties(table))
             {
                 List<ushort> list = new List<ushort>();
                 for (ushort i = 1; i <= 9; i++)
                 {
-                    if (this.IsSolution(table, sq, i))
+                    if (IsSolution(table, sq, i))
                         list.Add(i);
                 }
                 if (list.Count == 1)
                 {
                     solutions.Add(new SquareValued(sq.X, sq.Y, list[0]));
-                    // fatto un passo
+                    // step done
                     break;
                 }
             }
@@ -401,27 +398,27 @@ namespace Sudoku
         private SquareValued[] StepOneSquare(ushort[,] table)
         {
             List<SquareValued> solution = new List<SquareValued>();
-            // possibilità
+            // possibilities
             Possibility[] poss = new Possibility[9];
             for (ushort n = 0; n < 9; n++)
                 poss[n] = new Possibility((ushort)(n + 1));
-            // ciclo
+            // loop
             uint n_added = 0;
             foreach (Possibility p in poss)
             {
-                // cerco i valori possibili
-                foreach (Square sq in this.GetEmpties(table))
+                // look for possible values
+                foreach (Square sq in GetEmpties(table))
                 {
-                    if (this.IsSolution(table, sq, p.Value))
+                    if (IsSolution(table, sq, p.Value))
                         p.Add(sq.X, sq.Y);
                 }
-                // ho le soluzioni
+                // solutions found
                 foreach (Square sq1 in p.GetFilledSquares())
                 {
                     solution.Add(new SquareValued(sq1.X, sq1.Y, p.Value));
                     n_added++;
                 }
-                // fatto un passo
+                // step done
                 if (n_added > 0)
                     break;
             }
@@ -431,28 +428,28 @@ namespace Sudoku
 
         class Possibility
         {
-            #region costruttore
+            #region constructor
 
             public Possibility(ushort val)
             {
-                this.Value = val;
+                Value = val;
             }
 
             #endregion
 
-            #region valore
+            #region value
 
             private ushort val;
 
             public ushort Value
             {
-                get { return this.val; }
-                private set { this.val = value; }
+                get { return val; }
+                private set { val = value; }
             }
 
             #endregion
 
-            #region posizioni
+            #region positions
 
             private Dictionary<int, List<Square>>
                 lines = new Dictionary<int, List<Square>>(),
@@ -462,23 +459,23 @@ namespace Sudoku
             public void Add(ushort x, ushort y)
             {
                 Square sq = new Square(x, y);
-                this.AddToLines(sq);
-                this.AddToColumns(sq);
-                this.AddToSquare3s(sq);
+                AddToLines(sq);
+                AddToColumns(sq);
+                AddToSquare3s(sq);
             }
 
             private void AddToLines(Square sq)
             {
-                if (!this.lines.ContainsKey(sq.X))
-                    this.lines[sq.X] = new List<Square>();
-                this.lines[sq.X].Add(sq);
+                if (!lines.ContainsKey(sq.X))
+                    lines[sq.X] = new List<Square>();
+                lines[sq.X].Add(sq);
             }
 
             private void AddToColumns(Square sq)
             {
-                if (!this.columns.ContainsKey(sq.Y))
-                    this.columns[sq.Y] = new List<Square>();
-                this.columns[sq.Y].Add(sq);
+                if (!columns.ContainsKey(sq.Y))
+                    columns[sq.Y] = new List<Square>();
+                columns[sq.Y].Add(sq);
             }
 
             private void AddToSquare3s(Square sq)
@@ -486,9 +483,9 @@ namespace Sudoku
                 for (int i = 0; i < 9; i++)
                     if (Square3x3.GetElement(i).Contains(sq))
                     {
-                        if (!this.sq33s.ContainsKey(i))
-                            this.sq33s[i] = new List<Square>();
-                        this.sq33s[i].Add(sq);
+                        if (!sq33s.ContainsKey(i))
+                            sq33s[i] = new List<Square>();
+                        sq33s[i].Add(sq);
                         //
                         break;
                     }
@@ -498,8 +495,8 @@ namespace Sudoku
 
             public Square[] GetFilledSquares()
             {
-                this.Reduction();
-                return this.filled.ToArray();
+                Reduction();
+                return filled.ToArray();
             }
 
             private void Reduction()
@@ -509,70 +506,70 @@ namespace Sudoku
                 do
                 {
                     n_reductions = 0;
-                    // 1. per righe
-                    foreach (List<Square> l_sqs in this.lines.Values)
+                    // 1. by rows
+                    foreach (List<Square> l_sqs in lines.Values)
                         if (l_sqs.Count == 1)
                         {
-                            // soluzione
+                            // solution
                             Square l_solution = l_sqs[0];
-                            this.filled.Add(l_solution);
+                            filled.Add(l_solution);
                             n_reductions++;
-                            // rimozione caselle
-                            del.AddRange(this.columns[l_solution.Y]);
+                            // remove squares
+                            del.AddRange(columns[l_solution.Y]);
                             i_s = Square3x3.GetIndex(l_solution);
-                            if (this.sq33s.ContainsKey(i_s))
-                                foreach (Square sq1 in this.sq33s[i_s])
+                            if (sq33s.ContainsKey(i_s))
+                                foreach (Square sq1 in sq33s[i_s])
                                     if (!del.Contains(sq1))
                                         del.Add(sq1);
-                            this.RemoveArray(del.ToArray());
+                            RemoveArray(del.ToArray());
                             del.Clear();
                         }
-                    this.RemoveEmpty();
-                    // 2. per colonne
-                    foreach (List<Square> c_sqs in this.columns.Values)
+                    RemoveEmpty();
+                    // 2. by columns
+                    foreach (List<Square> c_sqs in columns.Values)
                         if (c_sqs.Count == 1)
                         {
-                            // soluzione
+                            // solution
                             Square c_solution = c_sqs[0];
-                            this.filled.Add(c_solution);
+                            filled.Add(c_solution);
                             n_reductions++;
-                            // rimozione caselle
-                            del.AddRange(this.lines[c_solution.X]);
+                            // remove squares
+                            del.AddRange(lines[c_solution.X]);
                             i_s = Square3x3.GetIndex(c_solution);
-                            if (this.sq33s.ContainsKey(i_s))
-                                foreach (Square sq2 in this.sq33s[i_s])
+                            if (sq33s.ContainsKey(i_s))
+                                foreach (Square sq2 in sq33s[i_s])
                                     if (!del.Contains(sq2))
                                         del.Add(sq2);
-                            this.RemoveArray(del.ToArray());
+                            RemoveArray(del.ToArray());
                             del.Clear();
                         }
-                    this.RemoveEmpty();
-                    // 3. per riquadri
-                    foreach (List<Square> s_sqs in this.sq33s.Values)
+                    RemoveEmpty();
+                    // 3. by boxes
+                    foreach (List<Square> s_sqs in sq33s.Values)
                         if (s_sqs.Count == 1)
                         {
-                            // soluzione
+                            // solution
                             Square s_solution = s_sqs[0];
-                            this.filled.Add(s_solution);
+                            filled.Add(s_solution);
                             n_reductions++;
-                            // rimozione caselle
-                            del.AddRange(this.lines[s_solution.X]);
-                            foreach (Square sq3 in this.columns[s_solution.Y])
+                            // remove squares
+                            del.AddRange(lines[s_solution.X]);
+                            foreach (Square sq3 in columns[s_solution.Y])
                                 if (!del.Contains(sq3))
                                     del.Add(sq3);
-                            this.RemoveArray(del.ToArray());
+                            RemoveArray(del.ToArray());
                             del.Clear();
                         }
-                    this.RemoveEmpty();
+                    RemoveEmpty();
                 }
                 while (n_reductions > 0);
             }
 
             private void RemoveArray(Square[] del)
             {
-                RemoveArray(del, this.lines);
-                RemoveArray(del, this.columns);
-                RemoveArray(del, this.sq33s);
+                RemoveArray(del, lines);
+                RemoveArray(del, columns);
+                RemoveArray(del, sq33s);
             }
 
             private static void RemoveArray(Square[] del, Dictionary<int, List<Square>> map)
@@ -584,9 +581,9 @@ namespace Sudoku
 
             private void RemoveEmpty()
             {
-                RemoveEmpty(this.lines);
-                RemoveEmpty(this.columns);
-                RemoveEmpty(this.sq33s);
+                RemoveEmpty(lines);
+                RemoveEmpty(columns);
+                RemoveEmpty(sq33s);
             }
 
             private static void RemoveEmpty(Dictionary<int, List<Square>> map)
@@ -608,7 +605,7 @@ namespace Sudoku
         private SquareValued[] PairInspection(ushort[,] table, out string comment)
         {
             // forks with 2 possibilities
-            IList<Fork> forks = this.GetForks(table);
+            IList<Fork> forks = GetForks(table);
             int i2val = 0;
             while (true)
             {
@@ -659,12 +656,12 @@ namespace Sudoku
                     ushort[,] t1 = (ushort[,])table.Clone();
                     t1[fk1.X, fk1.Y] = fk1.Values[0];
                     t1[fk2.X, fk2.Y] = fk1.Values[1];
-                    solutions_candidate.AddRange(this.StepOneSquare(t1));
+                    solutions_candidate.AddRange(StepOneSquare(t1));
                     // 2.
                     // try with second value
                     t1[fk1.X, fk1.Y] = fk1.Values[1];
                     t1[fk2.X, fk2.Y] = fk1.Values[0];
-                    solutions_candidate.AddRange(this.StepOneSquare(t1));
+                    solutions_candidate.AddRange(StepOneSquare(t1));
                     //
                     List<SquareValued> solutions = new List<SquareValued>();
                     foreach (SquareValued sqv in solutions_candidate)
@@ -678,13 +675,13 @@ namespace Sudoku
                     if (solutions.Count > 0)
                     {
                         StringBuilder sb = new StringBuilder();
-                        sb.Append("essendo '");
+                        sb.Append("being '");
                         sb.Append(new Square(fk1.X, fk1.Y));
-                        sb.Append(" e ");
+                        sb.Append(" and ");
                         sb.Append(new Square(fk2.X, fk2.Y));
                         sb.Append("' = '");
                         sb.Append(fk1.Values[0]);
-                        sb.Append(" o ");
+                        sb.Append(" or ");
                         sb.Append(fk1.Values[1]);
                         sb.Append("'");
                         comment = sb.ToString();
