@@ -26,6 +26,7 @@ namespace Sudoku
             comments.Clear();
             attempts.Clear();
             n_backtrack = 0;
+            trial_counts.Clear();
         }
 
         public override void Reset()
@@ -34,6 +35,7 @@ namespace Sudoku
             comments.Clear();
             attempts.Clear();
             n_backtrack = 0;
+            trial_counts.Clear();
         }
 
         #endregion
@@ -80,7 +82,9 @@ namespace Sudoku
         {
             OneNumber,
             OneSquare,
-            PairInspection,
+            PointingPairs,
+            BlockInteraction,
+            NakedPairs,
             Try
         }
 
@@ -108,12 +112,19 @@ namespace Sudoku
                     array = StepOneSquare(tbl);
                     break;
 
-                case EStepType.PairInspection:
-                    array = PairInspection(tbl, out comment);
+                case EStepType.PointingPairs:
+                    array = PointingPairs(tbl, out comment);
+                    break;
+
+                case EStepType.BlockInteraction:
+                    array = BlockInteraction(tbl, out comment);
+                    break;
+
+                case EStepType.NakedPairs:
+                    array = NakedPairs(tbl, out comment);
                     break;
 
                 case EStepType.Try:
-                    comment = "trial";
                     SquareValued candidate = TryNext(0);
                     while (candidate == null && attempts.Count > 0)
                     {
@@ -127,6 +138,7 @@ namespace Sudoku
                     {
                         array = new SquareValued[] { candidate };
                         attempts.Insert(0, filled.Count);
+                        comment = "trial [" + IncrementTrialCount(candidate) + "]";
                     }
                     break;
             }
@@ -322,6 +334,19 @@ namespace Sudoku
         public int N_Attempts
         {
             get { return attempts.Count; }
+        }
+
+        // how many trial guesses have been made so far on each square
+        private Dictionary<(ushort x, ushort y), int> trial_counts = new Dictionary<(ushort x, ushort y), int>();
+
+        private int IncrementTrialCount(Square sq)
+        {
+            // NB: use the square's coordinates only, not the full ToString(),
+            //  which for a SquareValued also includes the guessed value
+            (ushort, ushort) key = (sq.X, sq.Y);
+            int count = (trial_counts.TryGetValue(key, out int n) ? n : 0) + 1;
+            trial_counts[key] = count;
+            return count;
         }
 
         private SquareValued TryNext(ushort min)
@@ -600,100 +625,278 @@ namespace Sudoku
         
         #endregion
 
-        #region 4. apply simpler methods to 2 quasi-similar tables 
+        #region 4. naked pairs
 
-        private SquareValued[] PairInspection(ushort[,] table, out string comment)
+        /// <summary>
+        /// Looks for a naked pair: two cells in the same group (row, column or box)
+        /// whose only candidates are the very same two values.
+        /// Those two values can then be excluded from every other cell of the group;
+        /// if that leaves some other cell with a single remaining candidate,
+        /// that cell is the solution found by this step.
+        /// </summary>
+        private SquareValued[] NakedPairs(ushort[,] table, out string comment)
         {
-            // forks with 2 possibilities
-            IList<Fork> forks = GetForks(table);
-            int i2val = 0;
-            while (true)
+            comment = string.Empty;
+            foreach (IList<Square> group in AllGroups())
             {
-                // look for fk1 'with only 2 possible values' (arbitrary choice!)
-                Fork fk1 = null;
-                while (i2val < forks.Count)
+                // candidates of every empty square in the group
+                List<Fork> group_forks = new List<Fork>();
+                foreach (Square sq in group)
                 {
-                    if (forks[i2val].N_Values == 2)
-                        fk1 = forks[i2val];
-                    i2val++;
-                    if (fk1 != null)
-                        break;
+                    if (table[sq.X, sq.Y] != 0)
+                        continue;
+                    Fork fk = new Fork(sq.X, sq.Y);
+                    for (ushort i = 1; i <= 9; i++)
+                        if (IsSolution(table, sq, i))
+                            fk.Add(i);
+                    group_forks.Add(fk);
                 }
-                if (fk1 == null) // failed
-                    break;
-                //
-                // look for fk2
-                // the only square in the same 3x3 with can assume both fk1 values
-                // if another square can assume one of fk1 values, fk2 <== null
-                Dictionary<Fork, int> fks2 = new Dictionary<Fork,int>();
-                Square3x3 s33s = Square3x3.GetElement(Square3x3.GetIndex(fk1));
-                foreach (Fork f in forks)
+                // look for two cells sharing exactly the same pair of candidates
+                for (int i = 0; i < group_forks.Count; i++)
                 {
-                    if ((!fk1.Equals(f)) && (s33s.Contains(f)))
+                    Fork fk1 = group_forks[i];
+                    if (fk1.N_Values != 2)
+                        continue;
+                    for (int j = i + 1; j < group_forks.Count; j++)
                     {
-                        fks2[f] = 0;
-                        if (Array.IndexOf(f.Values, fk1.Values[0]) != -1)
-                            fks2[f]++;
-                        if (Array.IndexOf(f.Values, fk1.Values[1]) != -1)
-                            fks2[f]++;
-                    }
-                }
-                int count_match = 0;
-                Fork fk2 = null;
-                foreach (KeyValuePair<Fork, int> pair in fks2)
-                {
-                    if (pair.Value > 0)
-                        count_match++;
-                    if (pair.Value == 2)
-                        fk2 = pair.Key;
-                }
-                if (count_match == 1) // fk2 must be unique!!!
-                {
-                    // can look for solutions
-                    List<SquareValued> solutions_candidate = new List<SquareValued>();
-                    // 1.
-                    // try with first value
-                    ushort[,] t1 = (ushort[,])table.Clone();
-                    t1[fk1.X, fk1.Y] = fk1.Values[0];
-                    t1[fk2.X, fk2.Y] = fk1.Values[1];
-                    solutions_candidate.AddRange(StepOneSquare(t1));
-                    // 2.
-                    // try with second value
-                    t1[fk1.X, fk1.Y] = fk1.Values[1];
-                    t1[fk2.X, fk2.Y] = fk1.Values[0];
-                    solutions_candidate.AddRange(StepOneSquare(t1));
-                    //
-                    List<SquareValued> solutions = new List<SquareValued>();
-                    foreach (SquareValued sqv in solutions_candidate)
-                    {
-                        // only solutions internal to 3x3 are valid
-                        if (s33s.Contains(sqv) && !solutions.Contains(sqv))
+                        Fork fk2 = group_forks[j];
+                        if (fk2.N_Values != 2 || !SameValues(fk1, fk2))
+                            continue;
+                        // naked pair found: fk1 and fk2 are the locked pair.
+                        // their two values can be excluded from the other cells of the group.
+                        ushort v0 = fk1.Values[0], v1 = fk1.Values[1];
+                        foreach (Fork other in group_forks)
                         {
-                            solutions.Add(sqv);
+                            if (other == fk1 || other == fk2)
+                                continue;
+                            List<ushort> remaining = new List<ushort>(other.Values);
+                            remaining.Remove(v0);
+                            remaining.Remove(v1);
+                            if (remaining.Count == 1)
+                            {
+                                comment = "being '" + new Square(fk1.X, fk1.Y) + " and " + new Square(fk2.X, fk2.Y)
+                                    + "' a locked pair for '" + v0 + " or " + v1 + "'";
+                                return new SquareValued[] { new SquareValued(other.X, other.Y, remaining[0]) };
+                            }
                         }
-                    }
-                    if (solutions.Count > 0)
-                    {
-                        StringBuilder sb = new StringBuilder();
-                        sb.Append("being '");
-                        sb.Append(new Square(fk1.X, fk1.Y));
-                        sb.Append(" and ");
-                        sb.Append(new Square(fk2.X, fk2.Y));
-                        sb.Append("' = '");
-                        sb.Append(fk1.Values[0]);
-                        sb.Append(" or ");
-                        sb.Append(fk1.Values[1]);
-                        sb.Append("'");
-                        comment = sb.ToString();
-                        //
-                        return solutions.ToArray();
                     }
                 }
             }
-            comment = string.Empty;
             return new SquareValued[0];
         }
-        
+
+        private static bool SameValues(Fork a, Fork b)
+        {
+            ushort[] va = a.Values, vb = b.Values;
+            if (va.Length != vb.Length)
+                return false;
+            foreach (ushort v in va)
+                if (Array.IndexOf(vb, v) == -1)
+                    return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Every group of the board: the 9 rows, the 9 columns and the 9 3x3 boxes.
+        /// </summary>
+        private static IEnumerable<IList<Square>> AllGroups()
+        {
+            for (ushort x = 0; x < 9; x++)
+                yield return RowSquares(x);
+            for (ushort y = 0; y < 9; y++)
+                yield return ColumnSquares(y);
+            for (int i = 0; i < 9; i++)
+                yield return Square3x3.GetElement(i).Squares;
+        }
+
+        private static IList<Square> RowSquares(ushort x)
+        {
+            List<Square> row = new List<Square>();
+            for (ushort y = 0; y < 9; y++)
+                row.Add(new Square(x, y));
+            return row;
+        }
+
+        private static IList<Square> ColumnSquares(ushort y)
+        {
+            List<Square> column = new List<Square>();
+            for (ushort x = 0; x < 9; x++)
+                column.Add(new Square(x, y));
+            return column;
+        }
+
+        #endregion
+
+        #region 5. pointing pairs/triples
+
+        /// <summary>
+        /// Looks for a pointing pair/triple: a box where a candidate value can only
+        /// go in cells that all share the same row or the same column.
+        /// That value can then be excluded from the rest of that row/column, outside the box;
+        /// if that leaves some cell with a single remaining candidate,
+        /// that cell is the solution found by this step.
+        /// </summary>
+        private SquareValued[] PointingPairs(ushort[,] table, out string comment)
+        {
+            comment = string.Empty;
+            for (int b = 0; b < 9; b++)
+            {
+                Square3x3 box = Square3x3.GetElement(b);
+                for (ushort v = 1; v <= 9; v++)
+                {
+                    // cells of the box where v is a candidate
+                    List<Square> cells = new List<Square>();
+                    foreach (Square sq in box.Squares)
+                        if (table[sq.X, sq.Y] == 0 && IsSolution(table, sq, v))
+                            cells.Add(sq);
+                    // at least 2 cells are needed to 'point': a single one is a hidden single
+                    if (cells.Count < 2)
+                        continue;
+                    bool same_row = true, same_column = true;
+                    foreach (Square sq in cells)
+                    {
+                        if (sq.X != cells[0].X)
+                            same_row = false;
+                        if (sq.Y != cells[0].Y)
+                            same_column = false;
+                    }
+                    if (!same_row && !same_column)
+                        continue;
+                    // v is confined to this row/column within the box:
+                    // it can be excluded from the rest of the row/column, outside the box.
+                    IList<Square> line = same_row ? RowSquares(cells[0].X) : ColumnSquares(cells[0].Y);
+                    foreach (Square sq in line)
+                    {
+                        if (table[sq.X, sq.Y] != 0 || box.Contains(sq) || !IsSolution(table, sq, v))
+                            continue;
+                        List<ushort> remaining = new List<ushort>();
+                        for (ushort w = 1; w <= 9; w++)
+                            if (w != v && IsSolution(table, sq, w))
+                                remaining.Add(w);
+                        if (remaining.Count == 1)
+                        {
+                            comment = "being '" + v + "' confined to " + (same_row ? "a row" : "a column")
+                                + " of block " + (b + 1) + ", excluded elsewhere";
+                            return new SquareValued[] { new SquareValued(sq.X, sq.Y, remaining[0]) };
+                        }
+                    }
+                }
+            }
+            return new SquareValued[0];
+        }
+
+        #endregion
+
+        #region 6. block/block interaction
+
+        /// <summary>
+        /// Looks at a band of 3 boxes sharing the same 3 rows (or the same 3 columns).
+        /// Within the band, a candidate value must occupy exactly one of those 3
+        /// rows/columns in each box, each on a different one (since together the
+        /// 3 boxes cover the 3 full rows/columns).
+        /// If two of the three boxes are confined (by placed values or by their own
+        /// candidates) to only 2 of the 3 rows/columns between them, the third box
+        /// is forced onto the remaining one; if that leaves a single candidate cell
+        /// in that box on that row/column, that cell is the solution found by this step.
+        /// </summary>
+        private SquareValued[] BlockInteraction(ushort[,] table, out string comment)
+        {
+            comment = string.Empty;
+            for (int by_row = 0; by_row < 2; by_row++)
+            {
+                bool byRow = by_row == 0;
+                for (int band = 0; band < 3; band++)
+                {
+                    int[] box_indexes = byRow
+                        ? new int[] { band * 3, band * 3 + 1, band * 3 + 2 }
+                        : new int[] { band, band + 3, band + 6 };
+                    for (ushort v = 1; v <= 9; v++)
+                    {
+                        SquareValued[] found = BlockInteractionForValue(table, byRow, band, box_indexes, v, out comment);
+                        if (found.Length > 0)
+                            return found;
+                    }
+                }
+            }
+            return new SquareValued[0];
+        }
+
+        private SquareValued[] BlockInteractionForValue(ushort[,] table, bool byRow, int band, int[] box_indexes, ushort v, out string comment)
+        {
+            comment = string.Empty;
+            List<int>[] box_lines = new List<int>[3];
+            bool[] already_placed = new bool[3];
+            for (int bi = 0; bi < 3; bi++)
+            {
+                Square3x3 box = Square3x3.GetElement(box_indexes[bi]);
+                List<int> lines = new List<int>();
+                foreach (Square sq in box.Squares)
+                {
+                    int line_local = byRow ? (sq.X - band * 3) : (sq.Y - band * 3);
+                    if (table[sq.X, sq.Y] == v)
+                    {
+                        already_placed[bi] = true;
+                        lines.Clear();
+                        lines.Add(line_local);
+                        break;
+                    }
+                }
+                if (!already_placed[bi])
+                {
+                    foreach (Square sq in box.Squares)
+                    {
+                        if (table[sq.X, sq.Y] != 0 || !IsSolution(table, sq, v))
+                            continue;
+                        int line_local = byRow ? (sq.X - band * 3) : (sq.Y - band * 3);
+                        if (!lines.Contains(line_local))
+                            lines.Add(line_local);
+                    }
+                    if (lines.Count == 0)
+                        return new SquareValued[0]; // inconsistent for this digit, nothing to deduce here
+                }
+                box_lines[bi] = lines;
+            }
+            for (int target = 0; target < 3; target++)
+            {
+                if (already_placed[target])
+                    continue;
+                int other1 = (target + 1) % 3, other2 = (target + 2) % 3;
+                HashSet<int> used_lines = new HashSet<int>(box_lines[other1]);
+                used_lines.UnionWith(box_lines[other2]);
+                if (used_lines.Count != 2)
+                    continue; // need exactly 2 of the 3 lines used by the other two boxes
+                int remaining_line = -1;
+                for (int l = 0; l < 3; l++)
+                    if (!used_lines.Contains(l))
+                    {
+                        remaining_line = l;
+                        break;
+                    }
+                if (remaining_line == -1 || !box_lines[target].Contains(remaining_line))
+                    continue;
+                // v is forced onto 'remaining_line' within the target box:
+                // look for a resulting single candidate cell there.
+                Square3x3 target_box = Square3x3.GetElement(box_indexes[target]);
+                List<Square> cand_cells = new List<Square>();
+                foreach (Square sq in target_box.Squares)
+                {
+                    if (table[sq.X, sq.Y] != 0)
+                        continue;
+                    int line_local = byRow ? (sq.X - band * 3) : (sq.Y - band * 3);
+                    if (line_local != remaining_line || !IsSolution(table, sq, v))
+                        continue;
+                    cand_cells.Add(sq);
+                }
+                if (cand_cells.Count == 1)
+                {
+                    comment = "being '" + v + "' confined to " + (byRow ? "a row" : "a column")
+                        + " by the other blocks in the same band, forced in block " + (box_indexes[target] + 1);
+                    return new SquareValued[] { new SquareValued(cand_cells[0].X, cand_cells[0].Y, v) };
+                }
+            }
+            return new SquareValued[0];
+        }
+
         #endregion
     }
 

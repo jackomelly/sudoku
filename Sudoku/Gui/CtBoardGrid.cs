@@ -11,6 +11,8 @@ namespace Sudoku.Gui
             InitializeComponent();
             //
             TableInitialize();
+            //
+            dgv.EditingControlShowing += dgv_EditingControlShowing;
         }
 
         #endregion
@@ -193,6 +195,15 @@ namespace Sudoku.Gui
             }
         }
 
+        /// <summary>
+        /// Moves focus to the very first cell of the board (column a, row a).
+        /// </summary>
+        public void FocusFirstCell()
+        {
+            dgv.CurrentCell = dgv[1, 1];
+            dgv.Focus();
+        }
+
         #endregion
 
         #region cell styles
@@ -307,6 +318,91 @@ namespace Sudoku.Gui
 
         #endregion
 
+        #region board grid
+
+        /// <summary>
+        /// The DataGridView used for the board: overrides Tab/Shift+Tab (to
+        /// skip the coordinate column and wrap to the first/last column of
+        /// the next/previous row) and Delete (to clear a cell without
+        /// needing F2 to enter edit mode first).
+        /// </summary>
+        private class BoardDataGridView : DataGridView
+        {
+            protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+            {
+                if (keyData == Keys.Tab)
+                {
+                    MoveToNextDataCell();
+                    return true;
+                }
+                if (keyData == (Keys.Tab | Keys.Shift))
+                {
+                    MoveToPreviousDataCell();
+                    return true;
+                }
+                if (keyData == Keys.Delete)
+                {
+                    ClearCurrentCell();
+                    return true;
+                }
+                return base.ProcessCmdKey(ref msg, keyData);
+            }
+
+            private void MoveToNextDataCell()
+            {
+                DataGridViewCell cell = CurrentCell;
+                if (cell == null)
+                    return;
+                // NB: columns/rows 1..9 are the actual board, 0 is the coordinate label
+                int column = cell.ColumnIndex, row = cell.RowIndex;
+                if (column < 1 || column > 9 || row < 1 || row > 9)
+                    return;
+                int next_column = column + 1;
+                int next_row = row;
+                if (next_column > 9)
+                {
+                    next_column = 1;
+                    next_row++;
+                    if (next_row > 9)
+                        next_row = 1;
+                }
+                CurrentCell = this[next_column, next_row];
+            }
+
+            private void MoveToPreviousDataCell()
+            {
+                DataGridViewCell cell = CurrentCell;
+                if (cell == null)
+                    return;
+                // NB: columns/rows 1..9 are the actual board, 0 is the coordinate label
+                int column = cell.ColumnIndex, row = cell.RowIndex;
+                if (column < 1 || column > 9 || row < 1 || row > 9)
+                    return;
+                int prev_column = column - 1;
+                int prev_row = row;
+                if (prev_column < 1)
+                {
+                    prev_column = 9;
+                    prev_row--;
+                    if (prev_row < 1)
+                        prev_row = 9;
+                }
+                CurrentCell = this[prev_column, prev_row];
+            }
+
+            private void ClearCurrentCell()
+            {
+                DataGridViewCell cell = CurrentCell;
+                if (cell == null || cell.ReadOnly)
+                    return;
+                if (IsCurrentCellInEditMode)
+                    EndEdit();
+                cell.Value = null;
+            }
+        }
+
+        #endregion
+
         #region handlers
 
         private void dgw_CellValidated(object sender, DataGridViewCellEventArgs e)
@@ -335,6 +431,47 @@ namespace Sudoku.Gui
                     }
                 }
             }
+        }
+
+        private void dgv_EditingControlShowing(object sender, DataGridViewEditingControlShowingEventArgs e)
+        {
+            if (e.Control is TextBox tb)
+            {
+                // the same editing control is reused for every cell: unsubscribe first
+                tb.KeyPress -= EditingControl_KeyPress;
+                tb.KeyPress += EditingControl_KeyPress;
+            }
+        }
+
+        private void EditingControl_KeyPress(object sender, KeyPressEventArgs e)
+        {
+            if (e.KeyChar < '1' || e.KeyChar > '9')
+                return;
+            // compute the target cell right away, then (after letting the
+            // keystroke be typed) commit the edit and move there in one go
+            int column = dgv.CurrentCellAddress.X;
+            int row = dgv.CurrentCellAddress.Y;
+            DataGridViewCell next = NextCell(column, row);
+            BeginInvoke(new Action(() =>
+            {
+                dgv.EndEdit();
+                dgv.CurrentCell = next;
+            }));
+        }
+
+        private DataGridViewCell NextCell(int columnIndex, int rowIndex)
+        {
+            // NB: columns/rows 1..9 are the actual board, 0 is the coordinate label
+            int next_column = columnIndex + 1;
+            int next_row = rowIndex;
+            if (next_column > 9)
+            {
+                next_column = 1;
+                next_row++;
+                if (next_row > 9)
+                    next_row = 1;
+            }
+            return dgv[next_column, next_row];
         }
 
         private void dgw_Leave(object sender, EventArgs e)

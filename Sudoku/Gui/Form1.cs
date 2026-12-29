@@ -16,6 +16,13 @@ namespace Sudoku
             //
             mi_solveExplain.Tag = typeof(MyElementar);
             mi_solveBruteForce.Tag = typeof(MyBruteForce);
+            //
+            Load += Form1_Load;
+        }
+
+        private void Form1_Load(object sender, EventArgs e)
+        {
+            ctBoard.FocusFirstCell();
         }
 
         #endregion
@@ -225,6 +232,15 @@ namespace Sudoku
             }
 
             #endregion
+
+            #region trial step
+
+            public bool IsTrial
+            {
+                get { return Comment.Contains("trial ["); }
+            }
+
+            #endregion
         }
 
         #endregion
@@ -325,6 +341,23 @@ namespace Sudoku
                 MyStep step = listBox1.SelectedItem as MyStep;
                 ctBoard.TableSet(step.Table);
             }
+        }
+
+        private void listBox1_MeasureItem(object sender, MeasureItemEventArgs e)
+        {
+            e.ItemHeight = listBox1.Font.Height + 2;
+        }
+
+        private void listBox1_DrawItem(object sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0 || e.Index >= listBox1.Items.Count)
+                return;
+            MyStep step = listBox1.Items[e.Index] as MyStep;
+            Color foreColor = (step != null && step.IsTrial) ? Color.Orange : e.ForeColor;
+            e.DrawBackground();
+            using (SolidBrush brush = new SolidBrush(foreColor))
+                e.Graphics.DrawString(listBox1.Items[e.Index].ToString(), e.Font, brush, e.Bounds);
+            e.DrawFocusRectangle();
         }
 
         private void miTableFont_Click(object sender, EventArgs e)

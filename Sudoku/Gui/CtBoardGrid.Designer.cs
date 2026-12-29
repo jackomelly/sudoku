@@ -28,7 +28,7 @@ namespace Sudoku.Gui
         /// </summary>
         private void InitializeComponent()
         {
-            this.dgv = new System.Windows.Forms.DataGridView();
+            this.dgv = new BoardDataGridView();
             ((System.ComponentModel.ISupportInitialize)(this.dgv)).BeginInit();
             this.SuspendLayout();
             // 
@@ -74,6 +74,6 @@ namespace Sudoku.Gui
 
         #endregion
 
-        private System.Windows.Forms.DataGridView dgv;
+        private BoardDataGridView dgv;
     }
 }
