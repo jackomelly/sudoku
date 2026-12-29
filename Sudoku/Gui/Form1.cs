@@ -134,7 +134,14 @@ namespace Sudoku
             {
                 Solver slv = e.Result as Solver;
                 ctBoard.TableFillValues(slv.FilledSquares);
-                label1.Text = FormatTimeSpan(slv.SolvingTime);
+                progressbar1.Value = 100;
+                bool solved = slv.N_EmptySquares == 0;
+                string outcome = solved
+                    ? string.Empty
+                    : (slv is BruteForceSolver)
+                        ? "No solution exists. "
+                        : "Stuck: no further step found with this method. ";
+                label1.Text = outcome + FormatTimeSpan(slv.SolvingTime);
                 label2.Text = slv.N_Steps.ToString("N0") + " steps";
             }
             if (e.Result is ElementarSolver)

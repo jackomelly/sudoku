@@ -192,8 +192,8 @@ namespace Sudoku
             // 
             // saveFileDialog1
             // 
-            this.saveFileDialog1.DefaultExt = "txt";
-            this.saveFileDialog1.Filter = "Txt files|*.txt";
+            this.saveFileDialog1.DefaultExt = "md";
+            this.saveFileDialog1.Filter = "Markdown files|*.md";
             // 
             // label1
             // 

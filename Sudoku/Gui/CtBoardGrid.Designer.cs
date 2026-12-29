@@ -46,6 +46,7 @@ namespace Sudoku.Gui
             this.dgv.Margin = new System.Windows.Forms.Padding(4, 3, 4, 3);
             this.dgv.MultiSelect = false;
             this.dgv.Name = "dgv";
+            this.dgv.ShowCellToolTips = false;
             this.dgv.RowHeadersVisible = false;
             this.dgv.RowTemplate.Height = 19;
             this.dgv.RowTemplate.Resizable = System.Windows.Forms.DataGridViewTriState.False;
