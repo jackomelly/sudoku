@@ -285,7 +285,12 @@ namespace Sudoku
 
         private void listBox1_MeasureItem(object sender, MeasureItemEventArgs e)
         {
-            e.ItemHeight = listBox1.Font.Height + 2;
+            if (e.Index < 0 || e.Index >= listBox1.Items.Count)
+                return;
+            string text = listBox1.Items[e.Index].ToString();
+            int width = Math.Max(1, listBox1.ClientSize.Width - SystemInformation.VerticalScrollBarWidth);
+            Size size = TextRenderer.MeasureText(text, listBox1.Font, new Size(width, int.MaxValue), TextFormatFlags.WordBreak);
+            e.ItemHeight = size.Height + 2;
         }
 
         private void listBox1_DrawItem(object sender, DrawItemEventArgs e)
@@ -295,9 +300,25 @@ namespace Sudoku
             MyStep step = listBox1.Items[e.Index] as MyStep;
             Color foreColor = (step != null && step.IsTrial) ? Color.Orange : e.ForeColor;
             e.DrawBackground();
-            using (SolidBrush brush = new SolidBrush(foreColor))
-                e.Graphics.DrawString(listBox1.Items[e.Index].ToString(), e.Font, brush, e.Bounds);
+            TextRenderer.DrawText(e.Graphics, listBox1.Items[e.Index].ToString(), e.Font, e.Bounds, foreColor,
+                TextFormatFlags.WordBreak | TextFormatFlags.Left | TextFormatFlags.Top);
             e.DrawFocusRectangle();
+        }
+
+        private void listBox1_Resize(object sender, EventArgs e)
+        {
+            // OwnerDrawVariable list boxes don't re-measure items on their own
+            //  when the available width changes: force it by re-adding them
+            if (listBox1.Items.Count == 0)
+                return;
+            object[] items = new object[listBox1.Items.Count];
+            listBox1.Items.CopyTo(items, 0);
+            int selected = listBox1.SelectedIndex;
+            listBox1.BeginUpdate();
+            listBox1.Items.Clear();
+            listBox1.Items.AddRange(items);
+            listBox1.SelectedIndex = selected;
+            listBox1.EndUpdate();
         }
 
         private void miTableFont_Click(object sender, EventArgs e)

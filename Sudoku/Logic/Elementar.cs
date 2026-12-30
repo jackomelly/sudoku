@@ -93,7 +93,9 @@ namespace Sudoku
             OneSquare,
             PointingPairs,
             BlockInteraction,
-            NakedPairs,
+            NakedSubset,
+            HiddenSubset,
+            BoxLineReduction,
             Try
         }
 
@@ -129,8 +131,16 @@ namespace Sudoku
                     array = BlockInteraction(tbl, out comment);
                     break;
 
-                case EStepType.NakedPairs:
-                    array = NakedPairs(tbl, out comment);
+                case EStepType.NakedSubset:
+                    array = NakedSubset(tbl, out comment);
+                    break;
+
+                case EStepType.HiddenSubset:
+                    array = HiddenSubset(tbl, out comment);
+                    break;
+
+                case EStepType.BoxLineReduction:
+                    array = BoxLineReduction(tbl, out comment);
                     break;
 
                 case EStepType.Try:
@@ -603,76 +613,115 @@ namespace Sudoku
         
         #endregion
 
-        #region 4. naked pairs
+        #region 4. naked subset
 
         /// <summary>
-        /// Looks for a naked pair: two cells in the same group (row, column or box)
-        /// whose only candidates are the very same two values.
-        /// Those two values can then be excluded from every other cell of the group;
+        /// The largest subset size looked for by <see cref="NakedSubset"/> and
+        /// <see cref="HiddenSubset"/>: pairs, triples and quads are the
+        /// standard human techniques; larger subsets are rare and expensive
+        /// to search for, so they are not attempted.
+        /// </summary>
+        private const int MAX_SUBSET_SIZE = 4;
+
+        /// <summary>
+        /// Looks for a naked subset: N cells in the same group (row, column or box)
+        /// whose candidates, put together, are only N distinct values.
+        /// Those N values can then be excluded from every other cell of the group;
         /// if that leaves some other cell with a single remaining candidate,
         /// that cell is the solution found by this step.
+        /// (N=2 is the classic 'naked pair'; this handles any N up to <see cref="MAX_SUBSET_SIZE"/>.)
         /// </summary>
-        private SquareValued[] NakedPairs(ushort[,] table, out string comment)
+        private SquareValued[] NakedSubset(ushort[,] table, out string comment)
         {
             comment = string.Empty;
             int size = table.GetLength(0);
             int rank = Definitions.Rank(table);
+            int max_n = Math.Min(MAX_SUBSET_SIZE, size - 1);
             foreach (IList<Square> group in AllGroups(size, rank))
             {
                 // candidates of every empty square in the group
                 List<Fork> group_forks = new List<Fork>();
                 foreach (Square sq in group)
+                    if (table[sq.X, sq.Y] == 0)
+                        group_forks.Add(GetFork(table, sq, size));
+                //
+                for (int n = 2; n <= max_n; n++)
                 {
-                    if (table[sq.X, sq.Y] != 0)
+                    // only cells with between 2 and n candidates can belong to an n-subset
+                    List<Fork> candidates = group_forks.FindAll(f => f.N_Values >= 2 && f.N_Values <= n);
+                    if (candidates.Count < n)
                         continue;
-                    Fork fk = new Fork(sq.X, sq.Y);
-                    for (ushort i = 1; i <= size; i++)
-                        if (IsSolution(table, sq, i))
-                            fk.Add(i);
-                    group_forks.Add(fk);
-                }
-                // look for two cells sharing exactly the same pair of candidates
-                for (int i = 0; i < group_forks.Count; i++)
-                {
-                    Fork fk1 = group_forks[i];
-                    if (fk1.N_Values != 2)
-                        continue;
-                    for (int j = i + 1; j < group_forks.Count; j++)
-                    {
-                        Fork fk2 = group_forks[j];
-                        if (fk2.N_Values != 2 || !SameValues(fk1, fk2))
-                            continue;
-                        // naked pair found: fk1 and fk2 are the locked pair.
-                        // their two values can be excluded from the other cells of the group.
-                        ushort v0 = fk1.Values[0], v1 = fk1.Values[1];
-                        foreach (Fork other in group_forks)
-                        {
-                            if (other == fk1 || other == fk2)
-                                continue;
-                            List<ushort> remaining = new List<ushort>(other.Values);
-                            remaining.Remove(v0);
-                            remaining.Remove(v1);
-                            if (remaining.Count == 1)
-                            {
-                                comment = "being '" + new Square(fk1.X, fk1.Y) + " and " + new Square(fk2.X, fk2.Y)
-                                    + "' a locked pair for '" + v0 + " or " + v1 + "'";
-                                return new SquareValued[] { new SquareValued(other.X, other.Y, remaining[0]) };
-                            }
-                        }
-                    }
+                    SquareValued[] found = FindNakedSubset(candidates, group_forks, n, out comment);
+                    if (found.Length > 0)
+                        return found;
                 }
             }
             return new SquareValued[0];
         }
 
-        private static bool SameValues(Fork a, Fork b)
+        private SquareValued[] FindNakedSubset(List<Fork> candidates, List<Fork> group_forks, int n, out string comment)
         {
-            ushort[] va = a.Values, vb = b.Values;
-            if (va.Length != vb.Length)
+            comment = string.Empty;
+            int[] idx = new int[n];
+            for (int i = 0; i < n; i++)
+                idx[i] = i;
+            do
+            {
+                HashSet<ushort> union = new HashSet<ushort>();
+                for (int i = 0; i < n; i++)
+                    foreach (ushort v in candidates[idx[i]].Values)
+                        union.Add(v);
+                if (union.Count == n)
+                {
+                    List<Fork> subset = new List<Fork>();
+                    for (int i = 0; i < n; i++)
+                        subset.Add(candidates[idx[i]]);
+                    foreach (Fork other in group_forks)
+                    {
+                        if (subset.Contains(other))
+                            continue;
+                        List<ushort> remaining = new List<ushort>(other.Values);
+                        remaining.RemoveAll(v => union.Contains(v));
+                        if (remaining.Count == 1)
+                        {
+                            comment = "being " + string.Join(", ", subset.ConvertAll(s => new Square(s.X, s.Y).ToString()))
+                                + " a locked set for '" + string.Join(" or ", union) + "'";
+                            return new SquareValued[] { new SquareValued(other.X, other.Y, remaining[0]) };
+                        }
+                    }
+                }
+            }
+            while (NextCombination(idx, candidates.Count));
+            return new SquareValued[0];
+        }
+
+        /// <summary>
+        /// Full candidate set of a single (empty) square.
+        /// </summary>
+        private Fork GetFork(ushort[,] table, Square sq, int size)
+        {
+            Fork fk = new Fork(sq.X, sq.Y);
+            for (ushort v = 1; v <= size; v++)
+                if (IsSolution(table, sq, v))
+                    fk.Add(v);
+            return fk;
+        }
+
+        /// <summary>
+        /// Advances idx (indices 0..n-1, strictly increasing) to the next
+        /// combination in lexicographic order; returns false once exhausted.
+        /// </summary>
+        private static bool NextCombination(int[] idx, int n)
+        {
+            int k = idx.Length;
+            int i = k - 1;
+            while (i >= 0 && idx[i] == n - k + i)
+                i--;
+            if (i < 0)
                 return false;
-            foreach (ushort v in va)
-                if (Array.IndexOf(vb, v) == -1)
-                    return false;
+            idx[i]++;
+            for (int j = i + 1; j < k; j++)
+                idx[j] = idx[j - 1] + 1;
             return true;
         }
 
@@ -878,6 +927,175 @@ namespace Sudoku
                     comment = "being '" + v + "' confined to " + (byRow ? "a row" : "a column")
                         + " by the other blocks in the same band, forced in block " + (box_indexes[target] + 1);
                     return new SquareValued[] { new SquareValued(cand_cells[0].X, cand_cells[0].Y, v) };
+                }
+            }
+            return new SquareValued[0];
+        }
+
+        #endregion
+
+        #region 7. hidden subset
+
+        /// <summary>
+        /// Looks for a hidden subset: N values that, within the same group (row,
+        /// column or box), only have candidate cells among the very same N cells.
+        /// Those N cells can then have every other candidate excluded from them;
+        /// if that leaves one of them with a single remaining candidate,
+        /// that cell is the solution found by this step.
+        /// (N=2 is the classic 'hidden pair'; this handles any N up to <see cref="MAX_SUBSET_SIZE"/>.)
+        /// </summary>
+        private SquareValued[] HiddenSubset(ushort[,] table, out string comment)
+        {
+            comment = string.Empty;
+            int size = table.GetLength(0);
+            int rank = Definitions.Rank(table);
+            int max_n = Math.Min(MAX_SUBSET_SIZE, size - 1);
+            foreach (IList<Square> group in AllGroups(size, rank))
+            {
+                // for every candidate value, the empty cells of the group where it can go
+                Dictionary<ushort, List<Square>> value_cells = new Dictionary<ushort, List<Square>>();
+                foreach (Square sq in group)
+                {
+                    if (table[sq.X, sq.Y] != 0)
+                        continue;
+                    for (ushort v = 1; v <= size; v++)
+                        if (IsSolution(table, sq, v))
+                        {
+                            if (!value_cells.TryGetValue(v, out List<Square> list))
+                                value_cells[v] = list = new List<Square>();
+                            list.Add(sq);
+                        }
+                }
+                for (int n = 2; n <= max_n; n++)
+                {
+                    // only values confined to between 1 and n cells can belong to an n-subset
+                    List<ushort> values = new List<ushort>();
+                    foreach (var kv in value_cells)
+                        if (kv.Value.Count >= 1 && kv.Value.Count <= n)
+                            values.Add(kv.Key);
+                    if (values.Count < n)
+                        continue;
+                    SquareValued[] found = FindHiddenSubset(table, values, value_cells, n, size, out comment);
+                    if (found.Length > 0)
+                        return found;
+                }
+            }
+            return new SquareValued[0];
+        }
+
+        private SquareValued[] FindHiddenSubset(ushort[,] table, List<ushort> values, Dictionary<ushort, List<Square>> value_cells, int n, int size, out string comment)
+        {
+            comment = string.Empty;
+            int[] idx = new int[n];
+            for (int i = 0; i < n; i++)
+                idx[i] = i;
+            do
+            {
+                HashSet<ushort> chosen = new HashSet<ushort>();
+                List<Square> cells = new List<Square>();
+                for (int i = 0; i < n; i++)
+                {
+                    chosen.Add(values[idx[i]]);
+                    foreach (Square sq in value_cells[values[idx[i]]])
+                        if (!cells.Contains(sq))
+                            cells.Add(sq);
+                }
+                if (cells.Count == n)
+                {
+                    foreach (Square sq in cells)
+                    {
+                        Fork fk = GetFork(table, sq, size);
+                        List<ushort> narrowed = new List<ushort>(fk.Values);
+                        narrowed.RemoveAll(v => !chosen.Contains(v));
+                        if (narrowed.Count == 1)
+                        {
+                            comment = "being '" + string.Join(" or ", chosen) + "' confined to "
+                                + string.Join(", ", cells.ConvertAll(c => new Square(c.X, c.Y).ToString())) + " of the group";
+                            return new SquareValued[] { new SquareValued(sq.X, sq.Y, narrowed[0]) };
+                        }
+                    }
+                }
+            }
+            while (NextCombination(idx, values.Count));
+            return new SquareValued[0];
+        }
+
+        #endregion
+
+        #region 8. box line reduction
+
+        /// <summary>
+        /// Looks for a box/line reduction: a row or column where a candidate value
+        /// can only go in cells that all belong to the same box.
+        /// That value can then be excluded from the rest of the box, outside the row/column;
+        /// if that leaves some cell with a single remaining candidate,
+        /// that cell is the solution found by this step.
+        /// (This is the converse of pointing pairs/triples: there the box constrains
+        /// the line, here the line constrains the box.)
+        /// </summary>
+        private SquareValued[] BoxLineReduction(ushort[,] table, out string comment)
+        {
+            comment = string.Empty;
+            int size = table.GetLength(0);
+            int rank = Definitions.Rank(table);
+            for (ushort x = 0; x < size; x++)
+            {
+                SquareValued[] found = BoxLineReductionForLine(table, RowSquares(x, size), true, x, rank, out comment);
+                if (found.Length > 0)
+                    return found;
+            }
+            for (ushort y = 0; y < size; y++)
+            {
+                SquareValued[] found = BoxLineReductionForLine(table, ColumnSquares(y, size), false, y, rank, out comment);
+                if (found.Length > 0)
+                    return found;
+            }
+            return new SquareValued[0];
+        }
+
+        private SquareValued[] BoxLineReductionForLine(ushort[,] table, IList<Square> line, bool byRow, ushort lineIndex, int rank, out string comment)
+        {
+            comment = string.Empty;
+            int size = table.GetLength(0);
+            for (ushort v = 1; v <= size; v++)
+            {
+                List<Square> cells = new List<Square>();
+                foreach (Square sq in line)
+                    if (table[sq.X, sq.Y] == 0 && IsSolution(table, sq, v))
+                        cells.Add(sq);
+                // at least 2 cells are needed: a single one is a hidden single, handled elsewhere
+                if (cells.Count < 2)
+                    continue;
+                int box_index = SquareBox.GetIndex(rank, cells[0]);
+                bool same_box = true;
+                foreach (Square sq in cells)
+                    if (SquareBox.GetIndex(rank, sq) != box_index)
+                    {
+                        same_box = false;
+                        break;
+                    }
+                if (!same_box)
+                    continue;
+                // v is confined to this box within the line: it can be excluded
+                //  from the rest of the box, outside the line.
+                SquareBox box = SquareBox.GetElement(rank, box_index);
+                foreach (Square sq in box.Squares)
+                {
+                    if (table[sq.X, sq.Y] != 0 || !IsSolution(table, sq, v))
+                        continue;
+                    bool in_line = byRow ? sq.X == lineIndex : sq.Y == lineIndex;
+                    if (in_line)
+                        continue;
+                    List<ushort> remaining = new List<ushort>();
+                    for (ushort w = 1; w <= size; w++)
+                        if (w != v && IsSolution(table, sq, w))
+                            remaining.Add(w);
+                    if (remaining.Count == 1)
+                    {
+                        comment = "being '" + v + "' confined to " + (byRow ? "row " : "column ") + (lineIndex + 1)
+                            + " within block " + (box_index + 1) + ", excluded elsewhere in the block";
+                        return new SquareValued[] { new SquareValued(sq.X, sq.Y, remaining[0]) };
+                    }
                 }
             }
             return new SquareValued[0];
