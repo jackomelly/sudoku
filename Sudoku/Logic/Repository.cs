@@ -8,14 +8,15 @@
 
         public static ushort[,] Load(string filename)
         {
-            ushort[,] table = new ushort[9, 9];
+            ushort[,] table = null;
             if (File.Exists(filename))
             {
                 try
                 {
                     string[] lines = File.ReadAllLines(filename);
-                    if (!TryLoadMarkdown(lines, table))
-                        LoadLegacy(lines, table);
+                    table = TryLoadMarkdown(lines);
+                    if (table == null)
+                        table = LoadLegacy(lines);
                 }
                 catch
                 { }
@@ -25,7 +26,7 @@
 
         #region markdown format
 
-        private static bool TryLoadMarkdown(string[] lines, ushort[,] table)
+        private static ushort[,] TryLoadMarkdown(string[] lines)
         {
             // keep only table rows ('|...|'), skip the '|---|---|...' separator row
             List<string> rows = new List<string>();
@@ -35,59 +36,67 @@
                 if (!line.StartsWith("|"))
                     continue;
                 string stripped = line.Replace("|", string.Empty).Replace("-", string.Empty).Replace(":", string.Empty).Trim();
-                if (stripped.Length == 0)
-                    continue; // separator row
+                bool isSeparatorRow = line.Contains('-') && stripped.Length == 0;
+                if (isSeparatorRow)
+                    continue; // separator row (e.g. '|---|---|...|')
                 rows.Add(line);
             }
-            // 1 header row + 9 data rows are expected
-            if (rows.Count != 10)
-                return false;
+            // 1 header row + N data rows are expected
+            if (rows.Count < 2)
+                return null;
             rows.RemoveAt(0); // header
+            int size = rows.Count;
+            // the board must be a square of some rank (size = rank^2)
+            int rank = (int)Math.Round(Math.Sqrt(size));
+            if (rank < 2 || rank * rank != size)
+                return null;
             //
-            for (int x = 0; x < 9; x++)
+            ushort[,] table = new ushort[size, size];
+            for (int x = 0; x < size; x++)
             {
                 List<string> cells = new List<string>(rows[x].Split(SEPARATOR_MD));
                 if (cells.Count > 0 && cells[0].Trim().Length == 0)
                     cells.RemoveAt(0);
                 if (cells.Count > 0 && cells[cells.Count - 1].Trim().Length == 0)
                     cells.RemoveAt(cells.Count - 1);
-                // 9 values are expected
-                if (cells.Count != 9)
-                    return false;
+                // 'size' values are expected
+                if (cells.Count != size)
+                    return null;
                 //
-                for (int y = 0; y < 9; y++)
+                for (int y = 0; y < size; y++)
                 {
                     string v = cells[y].Trim();
-                    if (v.Length == 1 && Char.IsDigit(v[0]))
-                        table[x, y] = ushort.Parse(v);
+                    if (ushort.TryParse(v, out ushort parsed) && parsed >= 1 && parsed <= size)
+                        table[x, y] = parsed;
                     else
                         table[x, y] = 0;
                 }
             }
-            return true;
+            return table;
         }
 
         public static void Save(string filename, ushort[,] table)
         {
             try
             {
+                int size = table.GetLength(0);
                 using (StreamWriter w = new StreamWriter(filename))
                 {
                     // header (empty, only for markdown table syntax)
                     w.Write("|");
-                    for (int i = 0; i < 9; i++)
+                    for (int i = 0; i < size; i++)
                         w.Write("   |");
                     w.WriteLine();
                     // separator
                     w.Write("|");
-                    for (int i = 0; i < 9; i++)
+                    for (int i = 0; i < size; i++)
                         w.Write("---|");
                     w.WriteLine();
                     // rows
-                    for (int x = 0; x < 9; x++)
+                    for (int x = 0; x < size; x++)
                     {
                         w.Write("|");
-                        for (int y = 0; y < 9; y++)
+                        for (int y = 0; y < size; y++)
                         {
                             ushort val = table[x, y];
                             w.Write(" " + ((val > 0) ? val.ToString() : SEPARATOR.ToString()) + " |");
@@ -102,10 +111,11 @@
 
         #endregion
 
-        #region legacy format (plain text, as saved before the markdown format was introduced)
+        #region legacy format (plain text, rank 3 only, as saved before the markdown format was introduced)
 
-        private static void LoadLegacy(string[] lines, ushort[,] table)
+        private static ushort[,] LoadLegacy(string[] lines)
         {
+            ushort[,] table = new ushort[9, 9];
             int x = 0, li = 0;
             while (x < 9 && li < lines.Length)
             {
@@ -134,6 +144,7 @@
                         x++;
                 }
             }
+            return table;
         }
 
         #endregion

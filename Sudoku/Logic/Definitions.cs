@@ -11,26 +11,31 @@ namespace Sudoku
                 return t2 == null;
             if (t2 == null)
                 return false;
-            for (int x = 0; x < 9; x++)
-                for (int y = 0; y < 9; y++)
+            int size = t1.GetLength(0);
+            if (size != t2.GetLength(0))
+                return false;
+            for (int x = 0; x < size; x++)
+                for (int y = 0; y < size; y++)
                     if (t1[x, y] != t2[x, y])
                         return false;
             return true;
         }
 
         public static bool TableIsLegal(ushort[,] table)
-        { 
+        {
+            int size = table.GetLength(0);
+            int rank = Rank(table);
             // rows
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < size; i++)
                 if (!LineIsLegal(table, i))
                     return false;
             // columns
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < size; i++)
                 if (!ColumnIsLegal(table, i))
                     return false;
             // boxes
-            for (int i = 0; i < 9; i++)
-                if (!Square3IsLegal(ClipSquare3(table, i)))
+            for (int i = 0; i < size; i++)
+                if (!BoxIsLegal(table, rank, i))
                     return false;
             // ok
             return true;
@@ -38,8 +43,9 @@ namespace Sudoku
 
         public static bool LineIsLegal(ushort[,] table, int x)
         {
-            BitArray bits = new BitArray(9);
-            for (ushort y = 0; y < 9; y++)
+            int size = table.GetLength(0);
+            BitArray bits = new BitArray(size);
+            for (ushort y = 0; y < size; y++)
             {
                 ushort val = table[x, y];
                 if (val > 0)
@@ -55,8 +61,9 @@ namespace Sudoku
 
         public static bool ColumnIsLegal(ushort[,] table, int y)
         {
-            BitArray bits = new BitArray(9);
-            for (ushort x = 0; x < 9; x++)
+            int size = table.GetLength(0);
+            BitArray bits = new BitArray(size);
+            for (ushort x = 0; x < size; x++)
             {
                 ushort val = table[x, y];
                 if (val > 0)
@@ -70,62 +77,24 @@ namespace Sudoku
             return true;
         }
 
-        public static ushort[,] ClipSquare3(ushort[,] table, int index)
+        /// <summary>
+        /// The rank of a board: the side of each square box, so that the
+        /// board is Rank^2 x Rank^2 cells, divided into Rank x Rank boxes.
+        /// </summary>
+        public static int Rank(ushort[,] table)
         {
-            ushort x_offset = 0;
-            switch (index)
-            {
-                case 0:
-                case 1:
-                case 2:
-                    x_offset = 0;
-                    break;
-                case 3:
-                case 4:
-                case 5:
-                    x_offset = 3;
-                    break;
-                case 6:
-                case 7:
-                case 8:
-                    x_offset = 6;
-                    break;
-            }
-
-            ushort y_offset = 0;
-            switch (index)
-            {
-                case 0:
-                case 3:
-                case 6:
-                    y_offset = 0;
-                    break;
-                case 1:
-                case 4:
-                case 7:
-                    y_offset = 3;
-                    break;
-                case 2:
-                case 5:
-                case 8:
-                    y_offset = 6;
-                    break;
-            }
-
-            ushort[,] sq = new ushort[3, 3];
-            for (int x = 0; x < 3; x++)
-                for (int y = 0; y < 3; y++)
-                    sq[x, y] = table[x + x_offset, y + y_offset];
-            return sq;
+            return (int)Math.Round(Math.Sqrt(table.GetLength(0)));
         }
 
-        public static bool Square3IsLegal(ushort[,] square)
+        public static bool BoxIsLegal(ushort[,] table, int rank, int index)
         {
-            BitArray bits = new BitArray(9);
-            for (ushort x = 0; x < 3; x++)
-                for (int y = 0; y < 3; y++)
+            int size = rank * rank;
+            BitArray bits = new BitArray(size);
+            SquareBox box = SquareBox.GetElement(rank, index);
+            for (ushort x = box.X_Min; x <= box.X_Max; x++)
+                for (ushort y = box.Y_Min; y <= box.Y_Max; y++)
                 {
-                    ushort val = square[x, y];
+                    ushort val = table[x, y];
                     if (val > 0)
                     {
                         if (bits[val - 1])
@@ -140,66 +109,55 @@ namespace Sudoku
 
 
 
-    public enum ESquare3x3
-    { 
-        TopLeft = 0, TopCenter = 1, TopRight = 2,
-        MiddleLeft = 3, MiddleCenter = 4, MiddleRight = 5,
-        BottomLeft = 6, BottomCenter = 7, BottomRight = 8
-    }
-
-
-    public class Square3x3
+    /// <summary>
+    /// One of the Rank x Rank square boxes of a board of the given rank
+    /// (so there are Rank^2 of them, indexed 0..Rank^2-1, row-major:
+    /// block row = index / Rank, block column = index % Rank).
+    /// </summary>
+    public class SquareBox
     {
-        #region all 3x3 boxes
+        #region all boxes of a given rank
 
-        private static Dictionary<int, Square3x3> map = new Dictionary<int, Square3x3>();
+        private static readonly Dictionary<(int rank, int index), SquareBox> map = new Dictionary<(int, int), SquareBox>();
 
-        public static Square3x3 GetElement(ESquare3x3 name)
+        public static SquareBox GetElement(int rank, int index)
         {
-            return GetElement((int)name);
-        }
-        
-        public static Square3x3 GetElement(int index)
-        {
-            if (index > 8)
-                index = 8;
-            else if (index < 0)
+            int size = rank * rank;
+            if (index < 0)
                 index = 0;
-
-            if (!map.ContainsKey(index))
-                map[index] = new Square3x3(index);
-
-            return map[index];
+            else if (index >= size)
+                index = size - 1;
+            (int, int) key = (rank, index);
+            if (!map.TryGetValue(key, out SquareBox box))
+            {
+                box = new SquareBox(rank, index);
+                map[key] = box;
+            }
+            return box;
         }
 
-        public static int GetIndex(Square square)
+        public static int GetIndex(int rank, Square square)
         {
-            int i = -1;
-            foreach (KeyValuePair<int, Square3x3> pair in map)
-                if (pair.Value.Contains(square))
-                {
-                    i = pair.Key;
-                    break;
-                }
-            return i;
+            int block_row = square.X / rank;
+            int block_col = square.Y / rank;
+            return block_row * rank + block_col;
         }
 
         #endregion
 
         #region instance construction
 
-        private Square3x3(ESquare3x3 name)
-            : this((int)name)
-        { }
-
-        private Square3x3(int index)
+        private SquareBox(int rank, int index)
         {
+            Rank = rank;
             Index = index;
         }
-        
+
         #endregion
 
         #region property
+
+        public int Rank { get; }
 
         private int index;
 
@@ -208,99 +166,46 @@ namespace Sudoku
             get { return index; }
             private set
             {
+                int size = Rank * Rank;
                 if (value < 0)
                     index = 0;
-                else if (value > 8)
-                    index = 8;
+                else if (value >= size)
+                    index = size - 1;
                 else
                     index = value;
-
-                switch (index)
-                {
-                    case 0:
-                        x_min = 0; x_max = 2;
-                        y_min = 0; y_max = 2;
-                        break;
-                    case 1:
-                        x_min = 0; x_max = 2;
-                        y_min = 3; y_max = 5;
-                        break;
-                    case 2:
-                        x_min = 0; x_max = 2;
-                        y_min = 6; y_max = 8;
-                        break;
-                    case 3:
-                        x_min = 3; x_max = 5;
-                        y_min = 0; y_max = 2;
-                        break;
-                    case 4:
-                        x_min = 3; x_max = 5;
-                        y_min = 3; y_max = 5;
-                        break;
-                    case 5:
-                        x_min = 3; x_max = 5;
-                        y_min = 6; y_max = 8;
-                        break;
-                    case 6:
-                        x_min = 6; x_max = 8;
-                        y_min = 0; y_max = 2;
-                        break;
-                    case 7:
-                        x_min = 6; x_max = 8;
-                        y_min = 3; y_max = 5;
-                        break;
-                    case 8:
-                        x_min = 6; x_max = 8;
-                        y_min = 6; y_max = 8;
-                        break;
-                }
+                //
+                int block_row = index / Rank;
+                int block_col = index % Rank;
+                X_Min = (ushort)(block_row * Rank);
+                X_Max = (ushort)(X_Min + Rank - 1);
+                Y_Min = (ushort)(block_col * Rank);
+                Y_Max = (ushort)(Y_Min + Rank - 1);
             }
         }
 
-        public ESquare3x3 Name
-        {
-            get { return (ESquare3x3)index; }
-        }
+
+        public ushort X_Min { get; private set; }
+
+        public ushort X_Max { get; private set; }
 
 
-        private ushort x_min, x_max;
+        public ushort Y_Min { get; private set; }
 
-        public ushort X_Min
-        {
-            get { return x_min; }
-        }
-
-        public ushort X_Max
-        {
-            get { return x_max; }
-        }
-
-
-        private ushort y_min, y_max;
-
-        public ushort Y_Min
-        {
-            get { return y_min; }
-        }
-
-        public ushort Y_Max
-        {
-            get { return y_max; }
-        }
+        public ushort Y_Max { get; private set; }
 
 
         public Square[] Squares
         {
             get
             {
-                Square[] sqs = new Square[9]; // (this.x_max - this.x_min + 1) * (this.y_max - this.y_min + 1)
-                int i=0;
-                for (ushort x = x_min; x <= x_max; x++)
-                    for (ushort y = y_min; y <= y_max; y++)
+                Square[] sqs = new Square[Rank * Rank];
+                int i = 0;
+                for (ushort x = X_Min; x <= X_Max; x++)
+                    for (ushort y = Y_Min; y <= Y_Max; y++)
                     {
                         sqs[i] = new Square(x, y);
                         i++;
-                    }   
+                    }
                 return sqs;
             }
         }
@@ -311,8 +216,8 @@ namespace Sudoku
 
         public bool Contains(Square square)
         {
-            return (square.X >= x_min && square.X <= x_max)
-                && (square.Y >= y_min && square.Y <= y_max);
+            return (square.X >= X_Min && square.X <= X_Max)
+                && (square.Y >= Y_Min && square.Y <= Y_Max);
         }
 
         #endregion

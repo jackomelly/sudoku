@@ -17,6 +17,15 @@
 
         #endregion
 
+        #region update
+
+        protected override int ReportPeriod
+        {
+            get { return 1000; }
+        }
+
+        #endregion
+
         #region solving step
 
         public override bool Step()
@@ -42,7 +51,7 @@
                 {
                     int pos = filled.Count - 1;
                     SquareValued last = filled[pos];
-                    if (last.Value == 9)
+                    if (last.Value == BoardSize)
                     {
                         filled.RemoveAt(pos);
                         empties.Insert(0, new Square(last.X, last.Y));

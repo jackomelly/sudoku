@@ -32,6 +32,10 @@ namespace Sudoku
             this.mi_file = new System.Windows.Forms.ToolStripMenuItem();
             this.mi_load = new System.Windows.Forms.ToolStripMenuItem();
             this.mi_save = new System.Windows.Forms.ToolStripMenuItem();
+            this.mi_rank = new System.Windows.Forms.ToolStripMenuItem();
+            this.mi_rank_current = new System.Windows.Forms.ToolStripMenuItem();
+            this.toolStripSeparator5 = new System.Windows.Forms.ToolStripSeparator();
+            this.mi_rank_change = new System.Windows.Forms.ToolStripMenuItem();
             this.mi_tools = new System.Windows.Forms.ToolStripMenuItem();
             this.mi_solveExplain = new System.Windows.Forms.ToolStripMenuItem();
             this.mi_solveBruteForce = new System.Windows.Forms.ToolStripMenuItem();
@@ -48,7 +52,6 @@ namespace Sudoku
             this.saveFileDialog1 = new System.Windows.Forms.SaveFileDialog();
             this.label1 = new System.Windows.Forms.Label();
             this.progressbar1 = new System.Windows.Forms.ProgressBar();
-            this.background1 = new System.ComponentModel.BackgroundWorker();
             this.splitContainer1 = new System.Windows.Forms.SplitContainer();
             this.panel1 = new System.Windows.Forms.Panel();
             this.label2 = new System.Windows.Forms.Label();
@@ -67,6 +70,7 @@ namespace Sudoku
             // 
             this.menuStrip1.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.mi_file,
+            this.mi_rank,
             this.mi_tools});
             this.menuStrip1.Location = new System.Drawing.Point(0, 0);
             this.menuStrip1.Name = "menuStrip1";
@@ -96,6 +100,34 @@ namespace Sudoku
             this.mi_save.Size = new System.Drawing.Size(167, 22);
             this.mi_save.Text = "Save as...";
             this.mi_save.Click += new System.EventHandler(this.mi_save_Click);
+            // 
+            // mi_rank
+            // 
+            this.mi_rank.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] {
+            this.mi_rank_current,
+            this.toolStripSeparator5,
+            this.mi_rank_change});
+            this.mi_rank.Name = "mi_rank";
+            this.mi_rank.Size = new System.Drawing.Size(45, 20);
+            this.mi_rank.Text = "Rank";
+            // 
+            // mi_rank_current
+            // 
+            this.mi_rank_current.Enabled = false;
+            this.mi_rank_current.Name = "mi_rank_current";
+            this.mi_rank_current.Size = new System.Drawing.Size(177, 22);
+            this.mi_rank_current.Text = "Rank 3";
+            // 
+            // toolStripSeparator5
+            // 
+            this.toolStripSeparator5.Name = "toolStripSeparator5";
+            this.toolStripSeparator5.Size = new System.Drawing.Size(174, 6);
+            // 
+            // mi_rank_change
+            // 
+            this.mi_rank_change.Name = "mi_rank_change";
+            this.mi_rank_change.Size = new System.Drawing.Size(177, 22);
+            this.mi_rank_change.Text = "Change";
             // 
             // mi_tools
             // 
@@ -215,14 +247,6 @@ namespace Sudoku
             this.progressbar1.Size = new System.Drawing.Size(378, 18);
             this.progressbar1.TabIndex = 2;
             // 
-            // background1
-            // 
-            this.background1.WorkerReportsProgress = true;
-            this.background1.WorkerSupportsCancellation = true;
-            this.background1.DoWork += new System.ComponentModel.DoWorkEventHandler(this.background1_DoWork);
-            this.background1.RunWorkerCompleted += new System.ComponentModel.RunWorkerCompletedEventHandler(this.background1_RunWorkerCompleted);
-            this.background1.ProgressChanged += new System.ComponentModel.ProgressChangedEventHandler(this.background1_ProgressChanged);
-            // 
             // splitContainer1
             // 
             this.splitContainer1.Dock = System.Windows.Forms.DockStyle.Fill;
@@ -336,10 +360,13 @@ namespace Sudoku
         private System.Windows.Forms.ToolStripMenuItem mi_file;
         private System.Windows.Forms.ToolStripMenuItem mi_load;
         private System.Windows.Forms.ToolStripMenuItem mi_save;
+        private System.Windows.Forms.ToolStripMenuItem mi_rank;
+        private System.Windows.Forms.ToolStripMenuItem mi_rank_current;
+        private System.Windows.Forms.ToolStripSeparator toolStripSeparator5;
+        private System.Windows.Forms.ToolStripMenuItem mi_rank_change;
         private System.Windows.Forms.OpenFileDialog openFileDialog1;
         private System.Windows.Forms.SaveFileDialog saveFileDialog1;
         private System.Windows.Forms.ProgressBar progressbar1;
-        private System.ComponentModel.BackgroundWorker background1;
         private System.Windows.Forms.Label label1;
         private Sudoku.Gui.CtBoardGrid ctBoard;
         private System.Windows.Forms.SplitContainer splitContainer1;

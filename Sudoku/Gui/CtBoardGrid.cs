@@ -10,20 +10,54 @@ namespace Sudoku.Gui
         {
             InitializeComponent();
             //
-            TableInitialize();
+            RebuildBoard();
             //
             dgv.EditingControlShowing += dgv_EditingControlShowing;
         }
 
         #endregion
 
+        #region rank
+
+        private int rank = 3;
+
+        /// <summary>
+        /// The rank of the board: the board is Rank^2 x Rank^2 cells,
+        /// divided into Rank x Rank square boxes. Changing it rebuilds
+        /// the whole grid and discards its current content.
+        /// </summary>
+        [DefaultValue(3)]
+        public int Rank
+        {
+            get { return rank; }
+            set
+            {
+                if (value < 2)
+                    value = 2;
+                else if (value > 10)
+                    value = 10;
+                if (value == rank)
+                    return;
+                rank = value;
+                RebuildBoard();
+            }
+        }
+
+        public int BoardSize
+        {
+            get { return rank * rank; }
+        }
+
+        #endregion
+
         #region table
 
-        private void TableInitialize()
+        private void RebuildBoard()
         {
-            // check one of the conditions 'non-initialized'
-            if (dgv.ColumnCount > 0)
-                return;
+            int size = BoardSize;
+            //
+            dgv.Columns.Clear();
+            dgv.Rows.Clear();
             //
             // default cell style
             DataGridViewCellStyle style = new DataGridViewCellStyle();
@@ -39,22 +73,23 @@ namespace Sudoku.Gui
             //
             // columns
             int dim = PreferredColumnWidth;
-            for (int i = 0; i < 10; i++)
+            int max_input_length = size.ToString().Length;
+            for (int i = 0; i <= size; i++)
             {
                 DataGridViewTextBoxColumn c = new DataGridViewTextBoxColumn();
                 c.Width = dim;
-                c.DividerWidth = (i == 0 || i == 3 || i == 6) ? 1 : 0;
-                c.MaxInputLength = 1;
+                c.DividerWidth = (i % rank == 0 && i < size) ? 1 : 0;
+                c.MaxInputLength = max_input_length;
                 dgv.Columns.Add(c);
             }
             //
             // rows
             dim = PreferredRowHeight;
-            for (int i = 0; i < 10; i++)
+            for (int i = 0; i <= size; i++)
             {
                 DataGridViewRow r = new DataGridViewRow();
                 r.Height = dim;
-                r.DividerHeight = (i == 0 || i == 3 || i == 6) ? 1 : 0;
+                r.DividerHeight = (i % rank == 0 && i < size) ? 1 : 0;
                 dgv.Rows.Add(r);
             }
             //
@@ -63,12 +98,14 @@ namespace Sudoku.Gui
             dgv.Rows[0].ReadOnly = true;
             //
             // write down coordinate values
-            char[] coord = new char[] { 'a','b','c','d','e','f','g','h','i' };
-            for (int i = 0; i < coord.Length; i++)
+            for (int i = 0; i < size; i++)
             {
-                dgv[i + 1, 0].Value = coord[i];
-                dgv[0, i + 1].Value = coord[i];
+                dgv[i + 1, 0].Value = (i + 1).ToString();
+                dgv[0, i + 1].Value = (i + 1).ToString();
             }
+            //
+            // private reference squares
+            _locked_sq = new ushort?[size, size];
             //
             // cell styles
             CellStyleRefresh();
@@ -76,10 +113,11 @@ namespace Sudoku.Gui
 
         public ushort[,] TableGet()
         {
-            ushort[,] table = new ushort[9, 9];
-            for (int x = 0; x < 9; x++)
+            int size = BoardSize;
+            ushort[,] table = new ushort[size, size];
+            for (int x = 0; x < size; x++)
             {
-                for (int y = 0; y < 9; y++)
+                for (int y = 0; y < size; y++)
                 {
                     object obj = dgv[y + 1, x + 1].Value;
                     if (obj is string)
@@ -103,9 +141,10 @@ namespace Sudoku.Gui
         {
             if (table != null)
             {
-                for (int x = 0; x < 9; x++)
+                int size = BoardSize;
+                for (int x = 0; x < size; x++)
                 {
-                    for (int y = 0; y < 9; y++)
+                    for (int y = 0; y < size; y++)
                     {
                         ushort val = table[x, y];
                         dgv[y + 1, x + 1].Value = (val > 0) ? val.ToString() : null;
@@ -121,14 +160,15 @@ namespace Sudoku.Gui
         //  - != 0: locked (cannot change during solving procedure)
         //  - == 0: solution (value changes during solving procedure)
         //
-        private ushort?[,] _locked_sq = new ushort?[9, 9];
+        private ushort?[,] _locked_sq;
 
         public void TableMarkAsInitial()
         {
+            int size = BoardSize;
             // copy current square values into private reference
-            for (int x = 0; x < 9; x++)
+            for (int x = 0; x < size; x++)
             {
-                for (int y = 0; y < 9; y++)
+                for (int y = 0; y < size; y++)
                 {
                     _locked_sq[x, y] = 0;
                     object obj = dgv[y + 1, x + 1].Value;
@@ -156,10 +196,11 @@ namespace Sudoku.Gui
 
         public void TableClearSolution()
         {
+            int size = BoardSize;
             // restore private reference into gui control
-            for (int x = 0; x < 9; x++)
+            for (int x = 0; x < size; x++)
             {
-                for (int y = 0; y < 9; y++)
+                for (int y = 0; y < size; y++)
                 {
                     ushort? val = _locked_sq[x, y];
                     if (val.HasValue && val.Value == 0)
@@ -173,10 +214,11 @@ namespace Sudoku.Gui
 
         public void TableReset()
         {
+            int size = BoardSize;
             // reset both private reference and gui control
-            for (int x = 0; x < 9; x++)
+            for (int x = 0; x < size; x++)
             {
-                for (int y = 0; y < 9; y++)
+                for (int y = 0; y < size; y++)
                 {
                     _locked_sq[x, y] = null;
                     dgv[y + 1, x + 1].Value = null;
@@ -196,7 +238,7 @@ namespace Sudoku.Gui
         }
 
         /// <summary>
-        /// Moves focus to the very first cell of the board (column a, row a).
+        /// Moves focus to the very first cell of the board (column 1, row 1).
         /// </summary>
         public void FocusFirstCell()
         {
@@ -220,6 +262,14 @@ namespace Sudoku.Gui
             }
         }
 
+        /// <summary>
+        /// Font used for the row/column coordinate labels: smaller than the
+        /// board's own font, so the labels are not confused with the digits.
+        /// </summary>
+        private const float COORD_FONT_SCALE = 0.57f;
+
+        private Font coordFont;
+
         private DataGridViewCellStyle CreateCellStyle(DataGridViewCellStyle style, int type)
         {
             DataGridViewCellStyle res = new DataGridViewCellStyle(style);
@@ -228,6 +278,9 @@ namespace Sudoku.Gui
                 case 0:
                     res.BackColor = Color.FromArgb(59, 59, 59);
                     res.ForeColor = Color.Silver;
+                    coordFont?.Dispose();
+                    coordFont = new Font(Font.FontFamily, Font.Size * COORD_FONT_SCALE, Font.Style);
+                    res.Font = coordFont;
                     break;
                 case 1:
                     res.BackColor = Color.FromArgb(83, 83, 83);
@@ -308,12 +361,12 @@ namespace Sudoku.Gui
 
         private int PreferredRowHeight
         {
-            get { return (dgv.Height - 3 * DividerSize) / 10; }
+            get { return (dgv.Height - rank * DividerSize) / (BoardSize + 1); }
         }
 
         private int PreferredColumnWidth
         {
-            get { return (dgv.Width - 3 * DividerSize) / 10; }
+            get { return (dgv.Width - rank * DividerSize) / (BoardSize + 1); }
         }
 
         #endregion
@@ -353,17 +406,18 @@ namespace Sudoku.Gui
                 DataGridViewCell cell = CurrentCell;
                 if (cell == null)
                     return;
-                // NB: columns/rows 1..9 are the actual board, 0 is the coordinate label
+                // NB: columns/rows 1..(ColumnCount-1)/(RowCount-1) are the actual board, 0 is the coordinate label
+                int last_column = ColumnCount - 1, last_row = RowCount - 1;
                 int column = cell.ColumnIndex, row = cell.RowIndex;
-                if (column < 1 || column > 9 || row < 1 || row > 9)
+                if (column < 1 || column > last_column || row < 1 || row > last_row)
                     return;
                 int next_column = column + 1;
                 int next_row = row;
-                if (next_column > 9)
+                if (next_column > last_column)
                 {
                     next_column = 1;
                     next_row++;
-                    if (next_row > 9)
+                    if (next_row > last_row)
                         next_row = 1;
                 }
                 CurrentCell = this[next_column, next_row];
@@ -374,18 +428,19 @@ namespace Sudoku.Gui
                 DataGridViewCell cell = CurrentCell;
                 if (cell == null)
                     return;
-                // NB: columns/rows 1..9 are the actual board, 0 is the coordinate label
+                // NB: columns/rows 1..(ColumnCount-1)/(RowCount-1) are the actual board, 0 is the coordinate label
+                int last_column = ColumnCount - 1, last_row = RowCount - 1;
                 int column = cell.ColumnIndex, row = cell.RowIndex;
-                if (column < 1 || column > 9 || row < 1 || row > 9)
+                if (column < 1 || column > last_column || row < 1 || row > last_row)
                     return;
                 int prev_column = column - 1;
                 int prev_row = row;
                 if (prev_column < 1)
                 {
-                    prev_column = 9;
+                    prev_column = last_column;
                     prev_row--;
                     if (prev_row < 1)
-                        prev_row = 9;
+                        prev_row = last_row;
                 }
                 CurrentCell = this[prev_column, prev_row];
             }
@@ -413,22 +468,8 @@ namespace Sudoku.Gui
                 string s = (string)cell.Value;
                 if (!string.IsNullOrEmpty(s))
                 {
-                    switch (s[0])
-                    {
-                        case '1':
-                        case '2':
-                        case '3':
-                        case '4':
-                        case '5':
-                        case '6':
-                        case '7':
-                        case '8':
-                        case '9':
-                            break;
-                        default:
-                            cell.Value = string.Empty;
-                            break;
-                    }
+                    if (!ushort.TryParse(s, out ushort val) || val < 1 || val > BoardSize)
+                        cell.Value = string.Empty;
                 }
             }
         }
@@ -445,30 +486,47 @@ namespace Sudoku.Gui
 
         private void EditingControl_KeyPress(object sender, KeyPressEventArgs e)
         {
-            if (e.KeyChar < '1' || e.KeyChar > '9')
+            if (!char.IsDigit(e.KeyChar))
                 return;
-            // compute the target cell right away, then (after letting the
-            // keystroke be typed) commit the edit and move there in one go
-            int column = dgv.CurrentCellAddress.X;
-            int row = dgv.CurrentCellAddress.Y;
-            DataGridViewCell next = NextCell(column, row);
-            BeginInvoke(new Action(() =>
+            if (!(dgv.EditingControl is TextBox tb))
+                return;
+            // compute what the text would become after this keystroke
+            string current = tb.Text;
+            int sel_start = tb.SelectionStart, sel_length = tb.SelectionLength;
+            string prospective = current.Remove(sel_start, sel_length).Insert(sel_start, e.KeyChar.ToString());
+            if (!int.TryParse(prospective, out int value) || value < 1 || value > BoardSize)
             {
-                dgv.EndEdit();
-                dgv.CurrentCell = next;
-            }));
+                // this digit can never lead to a legal value: reject it
+                e.Handled = true;
+                return;
+            }
+            if (value * 10 > BoardSize)
+            {
+                // no further digit could keep the value within BoardSize:
+                //  let this keystroke be typed, then commit the edit and move on
+                int column = dgv.CurrentCellAddress.X;
+                int row = dgv.CurrentCellAddress.Y;
+                DataGridViewCell next = NextCell(column, row);
+                BeginInvoke(new Action(() =>
+                {
+                    dgv.EndEdit();
+                    dgv.CurrentCell = next;
+                }));
+            }
+            // otherwise: let the keystroke be typed, and wait for more digits
         }
 
         private DataGridViewCell NextCell(int columnIndex, int rowIndex)
         {
-            // NB: columns/rows 1..9 are the actual board, 0 is the coordinate label
+            // NB: columns/rows 1..BoardSize are the actual board, 0 is the coordinate label
+            int last = BoardSize;
             int next_column = columnIndex + 1;
             int next_row = rowIndex;
-            if (next_column > 9)
+            if (next_column > last)
             {
                 next_column = 1;
                 next_row++;
-                if (next_row > 9)
+                if (next_row > last)
                     next_row = 1;
             }
             return dgv[next_column, next_row];

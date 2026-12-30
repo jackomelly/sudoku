@@ -1,11 +1,36 @@
 ﻿namespace Sudoku
 {
 
+    /// <summary>
+    /// A snapshot of a solver's progress: the percentage of squares filled so
+    /// far, together with the squares themselves (so a partial solution can
+    /// be shown while solving is still in progress).
+    /// </summary>
+    public class SolverProgressInfo
+    {
+        public SolverProgressInfo(int percentage, SquareValued[] filledSquares)
+        {
+            Percentage = percentage;
+            FilledSquares = filledSquares;
+        }
+
+        public int Percentage { get; }
+
+        public SquareValued[] FilledSquares { get; }
+    }
+
+
+
     public abstract class Board
     {
         #region table
 
         protected ushort[,] tbl;
+
+        protected int BoardSize
+        {
+            get { return tbl.GetLength(0); }
+        }
 
         public ushort[,] Table
         {
@@ -114,8 +139,8 @@
 
         protected override void OnTableChanged()
         {
-            solving_time = TimeSpan.Zero;
-            n_steps = 0;
+            SolvingTime = TimeSpan.Zero;
+            N_Steps = 0;
             history.Clear();
             goon = true;
         }
@@ -123,8 +148,8 @@
         public override void Reset()
         {
             base.Reset();
-            solving_time = TimeSpan.Zero;
-            n_steps = 0;
+            SolvingTime = TimeSpan.Zero;
+            N_Steps = 0;
             history.Clear();
             goon = true;
         }
@@ -142,29 +167,64 @@
 
         public void Solve()
         {
+            Solve(null, CancellationToken.None);
+        }
+
+        public void Solve(IProgress<SolverProgressInfo> progress, CancellationToken cancellationToken)
+        {
             if (goon)
             {
                 DateTime t0 = DateTime.Now;
-                bool cancel = false; // flag to stop the procedure
+                int counter = 0;
                 while (goon)
                 {
                     goon = Step();
                     if (!goon)
                         break;
 
-                    n_steps++;
-                    if (with_history)
+                    N_Steps++;
+                    if (WithHistory)
                         history.Add(tbl.Clone() as ushort[,]);
-                    ReportProgress(ref cancel);
-                    if (cancel)
+
+                    /* * *
+                     * NB: progress is reported only every so many calculation steps.
+                     *  this avoids overloading the GUI thread, since every report
+                     *   crosses over to it
+                     */
+                    if (progress != null && (ProgressPercentage == 100 || counter >= ReportPeriod))
+                    {
+                        counter = 0;
+                        progress.Report(new SolverProgressInfo(ProgressPercentage, FilledSquares));
+                    }
+                    counter++;
+
+                    if (cancellationToken.IsCancellationRequested)
                         break;
                 }
-                solving_time += DateTime.Now - t0;
+                SolvingTime += DateTime.Now - t0;
             }
         }
 
-        protected virtual void ReportProgress(ref bool cancel)
-        { }
+        /// <summary>
+        /// Runs <see cref="Solve(IProgress{SolverProgressInfo}, CancellationToken)"/>
+        /// on a background thread. Cancellation is cooperative: the task always
+        /// completes normally once Solve() returns, it never faults or is
+        /// cancelled itself, however far solving got.
+        /// </summary>
+        public Task SolveAsync(IProgress<SolverProgressInfo> progress, CancellationToken cancellationToken)
+        {
+            return Task.Run(() => Solve(progress, cancellationToken));
+        }
+
+        /// <summary>
+        /// How many solving steps to perform between progress reports.
+        /// Override to adjust: a cheap step (Elementar) can report often,
+        /// an expensive one (BruteForce) should report rarely.
+        /// </summary>
+        protected virtual int ReportPeriod
+        {
+            get { return 100; }
+        }
 
         #endregion
 
@@ -176,19 +236,9 @@
 
         #region accessors
 
-        protected TimeSpan solving_time = TimeSpan.Zero;
+        public TimeSpan SolvingTime { get; private set; } = TimeSpan.Zero;
 
-        public TimeSpan SolvingTime
-        {
-            get { return solving_time; }
-        }
-
-        protected uint n_steps = 0;
-
-        public uint N_Steps
-        {
-            get { return n_steps; }
-        }
+        public uint N_Steps { get; private set; }
 
         public int ProgressPercentage
         {
@@ -202,13 +252,7 @@
 
         #region history
 
-        private bool with_history = true;
-
-        public bool WithHistory
-        {
-            get { return with_history; }
-            set { with_history = value; }
-        }
+        public bool WithHistory { get; set; } = true;
 
         private List<ushort[,]> history = new List<ushort[,]>();
 
@@ -231,50 +275,25 @@
 
         public Square(ushort x, ushort y)
         {
-            this.x = x;
-            this.y = y;
+            X = x;
+            Y = y;
         }
 
         #endregion
 
         #region property
 
-        private ushort x, y;
+        public ushort X { get; set; }
 
-        public ushort X
-        {
-            get { return x; }
-            set { x = value; }
-        }
-
-        public ushort Y
-        {
-            get { return y; }
-            set { y = value; }
-        }
+        public ushort Y { get; set; }
 
         #endregion
 
         #region ToString
 
-        static Dictionary<int, string> map_string = new Dictionary<int, string>();
-
-        static Square()
-        {
-            map_string[0] = "a";
-            map_string[1] = "b";
-            map_string[2] = "c";
-            map_string[3] = "d";
-            map_string[4] = "e";
-            map_string[5] = "f";
-            map_string[6] = "g";
-            map_string[7] = "h";
-            map_string[8] = "i";
-        }
-
         public override string ToString()
         {
-            return map_string[y] + map_string[x];
+            return "(" + (X + 1) + "," + (Y + 1) + ")";
         }
 
         #endregion
@@ -322,20 +341,14 @@
         public SquareValued(ushort x, ushort y, ushort val)
             : base(x, y)
         {
-            this.val = val;
+            Value = val;
         }
         
         #endregion
 
         #region property
 
-        private ushort val;
-
-        public ushort Value
-        {
-            get { return val; }
-            set { val = value; }
-        } 
+        public ushort Value { get; set; }
 
         #endregion
 
@@ -343,7 +356,7 @@
 
         public override string ToString()
         {
-            return base.ToString() + "=" + val.ToString();
+            return base.ToString() + "=" + Value.ToString();
         } 
 
         #endregion
@@ -353,7 +366,7 @@
         public bool Equals(SquareValued other)
         {
             return base.Equals(other)
-                && val == other.val;
+                && Value == other.Value;
         }
 
         #endregion

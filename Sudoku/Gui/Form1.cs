@@ -1,5 +1,4 @@
-﻿using System.ComponentModel;
-using System.Text;
+﻿using System.Text;
 
 namespace Sudoku
 {
@@ -14,8 +13,17 @@ namespace Sudoku
             //
             Icon = Properties.Resources.sudoku1;
             //
-            mi_solveExplain.Tag = typeof(MyElementar);
-            mi_solveBruteForce.Tag = typeof(MyBruteForce);
+            mi_solveExplain.Tag = typeof(ElementarSolver);
+            mi_solveBruteForce.Tag = typeof(BruteForceSolver);
+            //
+            for (int rank = 2; rank <= 10; rank++)
+            {
+                ToolStripMenuItem item = new ToolStripMenuItem(rank.ToString());
+                item.Tag = rank;
+                item.Click += mi_rank_change_item_Click;
+                mi_rank_change.DropDownItems.Add(item);
+            }
+            RankUpdate();
             //
             Load += Form1_Load;
         }
@@ -27,133 +35,56 @@ namespace Sudoku
 
         #endregion
 
-        #region solvers
+        #region rank
 
-        class MyBruteForce : BruteForceSolver
+        private void RankUpdate()
         {
-            #region construction
-
-            private BackgroundWorker bkgr;
-
-            public MyBruteForce(BackgroundWorker bkgr, ushort[,] table)
-                : base(table)
-            {
-                this.bkgr = bkgr;
-            }
-
-            #endregion
-
-            #region update
-
-            private int counter = 0;
-            private const int PERIOD = 1000;
-
-            protected override void ReportProgress(ref bool cancel)
-            {
-                /* * *
-                 * NB: the update runs only every so many calculation steps.
-                 *  this avoids overloading the GUI, because crossing over
-                 *   to the other thread only happens every so many calculation steps
-                 */
-
-                if (ProgressPercentage == 100
-                    || counter > PERIOD)
-                {
-                    // reset
-                    counter = 0;
-                    // report progress
-                    bkgr.ReportProgress(ProgressPercentage);
-                    // has cancellation been requested?
-                    cancel = bkgr.CancellationPending;
-                }
-                // increment
-                counter++;
-            }
-
-            #endregion
+            mi_rank_current.Text = "Rank " + ctBoard.Rank;
         }
 
-        class MyElementar : ElementarSolver
+        private void mi_rank_change_item_Click(object sender, EventArgs e)
         {
-            #region construction
-
-            private BackgroundWorker bkgr;
-
-            public MyElementar(BackgroundWorker bkgr, ushort[,] table)
-                : base(table)
+            if (sender is ToolStripItem item && item.Tag is int rank)
             {
-                this.bkgr = bkgr;
+                ctBoard.Rank = rank;
+                RankUpdate();
+                ResetStructures();
             }
-
-            #endregion
-
-            #region update
-
-            private int counter = 0;
-            private const int PERIOD = 25;
-
-            protected override void ReportProgress(ref bool cancel)
-            {
-                /* * *
-                 * NB: the update runs only every so many calculation steps.
-                 *  this avoids overloading the GUI, because crossing over
-                 *   to the other thread only happens every so many calculation steps
-                 */
-
-                if (ProgressPercentage == 100
-                    || counter > PERIOD)
-                {
-                    // reset
-                    counter = 0;
-                    // report progress
-                    bkgr.ReportProgress(ProgressPercentage);
-                    // has cancellation been requested?
-                    cancel = bkgr.CancellationPending;
-                }
-                // increment
-                counter++;
-            }
-
-            #endregion
         }
 
         #endregion
 
-        #region background
+        #region solving (background task)
 
-        private void background1_DoWork(object sender, DoWorkEventArgs e)
+        private CancellationTokenSource solveCts;
+
+        private void OnSolverProgress(SolverProgressInfo p)
         {
-            if (e.Argument is Solver)
-            {
-                (e.Argument as Solver).Solve();
-                e.Result = e.Argument;
-            }
+            progressbar1.Value = p.Percentage;
+            // show the partial solution found so far: clear the previous
+            //  partial values first, since some may have been undone
+            //  (e.g. by brute-force backtracking) since the last update
+            ctBoard.TableClearSolution();
+            ctBoard.TableFillValues(p.FilledSquares);
         }
 
-        private void background1_ProgressChanged(object sender, ProgressChangedEventArgs e)
+        private void FinalizeSolve(Solver slv, bool canceled)
         {
-            progressbar1.Value = e.ProgressPercentage;
-        }
-
-        private void background1_RunWorkerCompleted(object sender, RunWorkerCompletedEventArgs e)
-        {
-            if (e.Result is Solver)
-            {
-                Solver slv = e.Result as Solver;
-                ctBoard.TableFillValues(slv.FilledSquares);
-                progressbar1.Value = 100;
-                bool solved = slv.N_EmptySquares == 0;
-                string outcome = solved
-                    ? string.Empty
+            ctBoard.TableFillValues(slv.FilledSquares);
+            progressbar1.Value = 100;
+            bool solved = slv.N_EmptySquares == 0;
+            string outcome = solved
+                ? string.Empty
+                : canceled
+                    ? "Canceled by user. "
                     : (slv is BruteForceSolver)
                         ? "No solution exists. "
                         : "Stuck: no further step found with this method. ";
-                label1.Text = outcome + FormatTimeSpan(slv.SolvingTime);
-                label2.Text = slv.N_Steps.ToString("N0") + " steps";
-            }
-            if (e.Result is ElementarSolver)
+            label1.Text = outcome + FormatTimeSpan(slv.SolvingTime);
+            label2.Text = slv.N_Steps.ToString("N0") + " steps";
+            //
+            if (slv is ElementarSolver e_slv)
             {
-                ElementarSolver e_slv = e.Result as ElementarSolver;
                 // comments
                 listBox1.Items.Clear(); // this avoids multiple fillings
                 string[] lines = e_slv.Comments;
@@ -164,8 +95,9 @@ namespace Sudoku
                 // attempts and backtracks
                 label2.Text += ", " + e_slv.N_Attempts + " attempts, " + e_slv.N_Backtracks + " backtracks";
             }
-            mi_break.Enabled = false;
         }
+
+        #endregion
 
         static string FormatTimeSpan(TimeSpan span)
         {
@@ -207,20 +139,7 @@ namespace Sudoku
                 set { comment = value; }
             }
 
-            ushort[,] table;
-
-            public ushort[,] Table
-            {
-                get
-                {
-                    if (table == null)
-                    {
-                        table = new ushort[9, 9];
-                    }
-                    return table;
-                }
-                set { table = value; }
-            }
+            public ushort[,] Table { get; set; }
 
             #endregion
 
@@ -243,8 +162,6 @@ namespace Sudoku
             #endregion
         }
 
-        #endregion
-
         #region tools
 
         private void ClearSolution()
@@ -265,36 +182,53 @@ namespace Sudoku
 
         #region handlers
 
-        private void btnSolve_Click(object sender, EventArgs e)
+        private async void btnSolve_Click(object sender, EventArgs e)
         {
-            if (!background1.IsBusy)
+            if (solveCts != null)
+                return;
+            //
+            // retrieve solver type
+            Type type = null;
+            if (sender is ToolStripItem)
             {
-                mi_break.Enabled = true;
-                //
-                // retrieve solver type
-                Type type = null;
-                if (sender is ToolStripItem)
+                ToolStripItem item = (ToolStripItem)sender;
+                if (item.Tag is Type)
                 {
-                    ToolStripItem item = (ToolStripItem)sender;
-                    if (item.Tag is Type)
-                    {
-                        type = item.Tag as Type;
-                    }
+                    type = item.Tag as Type;
                 }
-                // create solver and start
-                if (type != null)
+            }
+            // create solver and start
+            if (type != null)
+            {
+                ClearSolution();
+                ctBoard.TableMarkAsInitial();
+                //
+                Solver slv = (Solver)Activator.CreateInstance(type,
+                    new object[] { ctBoard.TableGet() });
+                //
+                if (!slv.SolveDone)
                 {
-                    ClearSolution();
-                    ctBoard.TableMarkAsInitial();
+                    mi_break.Enabled = true;
+                    ctBoard.ReadOnly = true;
+                    Cursor = Cursors.WaitCursor;
+                    label1.Text = "Solving...";
                     //
-                    Solver slv = (Solver)Activator.CreateInstance(type,
-                        new object[] { background1, ctBoard.TableGet() });
-                    //
-                    if (!slv.SolveDone)
+                    solveCts = new CancellationTokenSource();
+                    CancellationToken token = solveCts.Token;
+                    IProgress<SolverProgressInfo> progress = new Progress<SolverProgressInfo>(OnSolverProgress);
+                    try
                     {
-                        ctBoard.ReadOnly = true;
-                        background1.RunWorkerAsync(slv);
+                        await slv.SolveAsync(progress, token);
                     }
+                    finally
+                    {
+                        solveCts.Dispose();
+                        solveCts = null;
+                    }
+                    //
+                    Cursor = Cursors.Default;
+                    FinalizeSolve(slv, token.IsCancellationRequested);
+                    mi_break.Enabled = false;
                 }
             }
         }
@@ -303,17 +237,23 @@ namespace Sudoku
         {
             mi_break.Enabled = false;
             //
-            background1.CancelAsync();
+            solveCts?.Cancel();
         }
 
         private void mi_load_Click(object sender, EventArgs e)
         {
             if (openFileDialog1.ShowDialog() == DialogResult.OK)
             {
+                ushort[,] table = Repository.Load(openFileDialog1.FileName);
+                if (table != null)
+                {
+                    // the loaded file may be for a different rank: adapt the board first
+                    ctBoard.Rank = Definitions.Rank(table);
+                    RankUpdate();
+                }
                 ResetStructures();
                 ctBoard.TableReset();
-                ctBoard.TableSet(
-                    Repository.Load(openFileDialog1.FileName));
+                ctBoard.TableSet(table);
             }
         }
 

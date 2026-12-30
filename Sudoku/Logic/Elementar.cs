@@ -18,6 +18,15 @@ namespace Sudoku
 
         #endregion
 
+        #region update
+
+        protected override int ReportPeriod
+        {
+            get { return 25; }
+        }
+
+        #endregion
+
         #region table
 
         protected override void OnTableChanged()
@@ -25,7 +34,7 @@ namespace Sudoku
             base.OnTableChanged();
             comments.Clear();
             attempts.Clear();
-            n_backtrack = 0;
+            N_Backtracks = 0;
             trial_counts.Clear();
         }
 
@@ -34,7 +43,7 @@ namespace Sudoku
             base.Reset();
             comments.Clear();
             attempts.Clear();
-            n_backtrack = 0;
+            N_Backtracks = 0;
             trial_counts.Clear();
         }
 
@@ -131,7 +140,7 @@ namespace Sudoku
                         // back-track
                         SquareValued last_try = Backtrack(attempts[0]);
                         attempts.RemoveAt(0);
-                        if (last_try.Value < 9)
+                        if (last_try.Value < BoardSize)
                             candidate = TryNext(last_try.Value);
                     }
                     if (candidate != null)
@@ -280,35 +289,14 @@ namespace Sudoku
             #endregion
         }
 
-        private Fork GetForkFrom(ushort[,] table, ushort x, short y)
-        {
-            Fork fk = null;
-            foreach (Square sq in GetEmpties(table))
-            {
-                if (sq.X >= x && sq.Y >= y)
-                {
-                    fk = new Fork(sq.X, sq.Y);
-                    break;
-                }
-            }
-            if (fk != null)
-            {
-                for (ushort i = 1; i <= 9; i++)
-                {
-                    if (IsSolution(table, fk, i))
-                        fk.Add(i);
-                }
-            }
-            return fk;
-        }
-
         private IList<Fork> GetForks(ushort[,] table, int max_rank)
         {
+            int size = table.GetLength(0);
             List<Fork> forks = new List<Fork>();
             foreach (Square sq in GetEmpties(table))
             {
                 Fork fk = new Fork(sq.X, sq.Y);
-                for (ushort i = 1; i <= 9; i++)
+                for (ushort i = 1; i <= size; i++)
                 {
                     if (IsSolution(table, sq, i))
                         fk.Add(i);
@@ -369,12 +357,7 @@ namespace Sudoku
             return null;
         }
 
-        private int n_backtrack = 0;
-
-        public int N_Backtracks
-        {
-            get { return n_backtrack; }
-        }
+        public int N_Backtracks { get; private set; }
 
         private SquareValued Backtrack(int pos)
         {
@@ -387,7 +370,7 @@ namespace Sudoku
                 tbl[last.X, last.Y] = 0;
             }
             if (last != null)
-                n_backtrack++;
+                N_Backtracks++;
             return last;
         }
 
@@ -397,11 +380,12 @@ namespace Sudoku
 
         private SquareValued[] StepOneNumber(ushort[,] table)
         {
+            int size = table.GetLength(0);
             List<SquareValued> solutions = new List<SquareValued>();
             foreach (Square sq in GetEmpties(table))
             {
                 List<ushort> list = new List<ushort>();
-                for (ushort i = 1; i <= 9; i++)
+                for (ushort i = 1; i <= size; i++)
                 {
                     if (IsSolution(table, sq, i))
                         list.Add(i);
@@ -422,11 +406,13 @@ namespace Sudoku
 
         private SquareValued[] StepOneSquare(ushort[,] table)
         {
+            int size = table.GetLength(0);
+            int rank = Definitions.Rank(table);
             List<SquareValued> solution = new List<SquareValued>();
             // possibilities
-            Possibility[] poss = new Possibility[9];
-            for (ushort n = 0; n < 9; n++)
-                poss[n] = new Possibility((ushort)(n + 1));
+            Possibility[] poss = new Possibility[size];
+            for (ushort n = 0; n < size; n++)
+                poss[n] = new Possibility((ushort)(n + 1), rank);
             // loop
             uint n_added = 0;
             foreach (Possibility p in poss)
@@ -455,22 +441,19 @@ namespace Sudoku
         {
             #region constructor
 
-            public Possibility(ushort val)
+            public Possibility(ushort val, int rank)
             {
                 Value = val;
+                this.rank = rank;
             }
 
             #endregion
 
             #region value
 
-            private ushort val;
+            public ushort Value { get; private set; }
 
-            public ushort Value
-            {
-                get { return val; }
-                private set { val = value; }
-            }
+            private readonly int rank;
 
             #endregion
 
@@ -479,14 +462,14 @@ namespace Sudoku
             private Dictionary<int, List<Square>>
                 lines = new Dictionary<int, List<Square>>(),
                 columns = new Dictionary<int, List<Square>>(),
-                sq33s = new Dictionary<int, List<Square>>();
+                boxes = new Dictionary<int, List<Square>>();
 
             public void Add(ushort x, ushort y)
             {
                 Square sq = new Square(x, y);
                 AddToLines(sq);
                 AddToColumns(sq);
-                AddToSquare3s(sq);
+                AddToBoxes(sq);
             }
 
             private void AddToLines(Square sq)
@@ -503,17 +486,12 @@ namespace Sudoku
                 columns[sq.Y].Add(sq);
             }
 
-            private void AddToSquare3s(Square sq)
+            private void AddToBoxes(Square sq)
             {
-                for (int i = 0; i < 9; i++)
-                    if (Square3x3.GetElement(i).Contains(sq))
-                    {
-                        if (!sq33s.ContainsKey(i))
-                            sq33s[i] = new List<Square>();
-                        sq33s[i].Add(sq);
-                        //
-                        break;
-                    }
+                int i = SquareBox.GetIndex(rank, sq);
+                if (!boxes.ContainsKey(i))
+                    boxes[i] = new List<Square>();
+                boxes[i].Add(sq);
             }
 
             private List<Square> filled = new List<Square>();
@@ -541,9 +519,9 @@ namespace Sudoku
                             n_reductions++;
                             // remove squares
                             del.AddRange(columns[l_solution.Y]);
-                            i_s = Square3x3.GetIndex(l_solution);
-                            if (sq33s.ContainsKey(i_s))
-                                foreach (Square sq1 in sq33s[i_s])
+                            i_s = SquareBox.GetIndex(rank, l_solution);
+                            if (boxes.ContainsKey(i_s))
+                                foreach (Square sq1 in boxes[i_s])
                                     if (!del.Contains(sq1))
                                         del.Add(sq1);
                             RemoveArray(del.ToArray());
@@ -560,9 +538,9 @@ namespace Sudoku
                             n_reductions++;
                             // remove squares
                             del.AddRange(lines[c_solution.X]);
-                            i_s = Square3x3.GetIndex(c_solution);
-                            if (sq33s.ContainsKey(i_s))
-                                foreach (Square sq2 in sq33s[i_s])
+                            i_s = SquareBox.GetIndex(rank, c_solution);
+                            if (boxes.ContainsKey(i_s))
+                                foreach (Square sq2 in boxes[i_s])
                                     if (!del.Contains(sq2))
                                         del.Add(sq2);
                             RemoveArray(del.ToArray());
@@ -570,7 +548,7 @@ namespace Sudoku
                         }
                     RemoveEmpty();
                     // 3. by boxes
-                    foreach (List<Square> s_sqs in sq33s.Values)
+                    foreach (List<Square> s_sqs in boxes.Values)
                         if (s_sqs.Count == 1)
                         {
                             // solution
@@ -594,7 +572,7 @@ namespace Sudoku
             {
                 RemoveArray(del, lines);
                 RemoveArray(del, columns);
-                RemoveArray(del, sq33s);
+                RemoveArray(del, boxes);
             }
 
             private static void RemoveArray(Square[] del, Dictionary<int, List<Square>> map)
@@ -608,7 +586,7 @@ namespace Sudoku
             {
                 RemoveEmpty(lines);
                 RemoveEmpty(columns);
-                RemoveEmpty(sq33s);
+                RemoveEmpty(boxes);
             }
 
             private static void RemoveEmpty(Dictionary<int, List<Square>> map)
@@ -637,7 +615,9 @@ namespace Sudoku
         private SquareValued[] NakedPairs(ushort[,] table, out string comment)
         {
             comment = string.Empty;
-            foreach (IList<Square> group in AllGroups())
+            int size = table.GetLength(0);
+            int rank = Definitions.Rank(table);
+            foreach (IList<Square> group in AllGroups(size, rank))
             {
                 // candidates of every empty square in the group
                 List<Fork> group_forks = new List<Fork>();
@@ -646,7 +626,7 @@ namespace Sudoku
                     if (table[sq.X, sq.Y] != 0)
                         continue;
                     Fork fk = new Fork(sq.X, sq.Y);
-                    for (ushort i = 1; i <= 9; i++)
+                    for (ushort i = 1; i <= size; i++)
                         if (IsSolution(table, sq, i))
                             fk.Add(i);
                     group_forks.Add(fk);
@@ -697,30 +677,30 @@ namespace Sudoku
         }
 
         /// <summary>
-        /// Every group of the board: the 9 rows, the 9 columns and the 9 3x3 boxes.
+        /// Every group of the board: its rows, its columns and its square boxes.
         /// </summary>
-        private static IEnumerable<IList<Square>> AllGroups()
+        private static IEnumerable<IList<Square>> AllGroups(int size, int rank)
         {
-            for (ushort x = 0; x < 9; x++)
-                yield return RowSquares(x);
-            for (ushort y = 0; y < 9; y++)
-                yield return ColumnSquares(y);
-            for (int i = 0; i < 9; i++)
-                yield return Square3x3.GetElement(i).Squares;
+            for (ushort x = 0; x < size; x++)
+                yield return RowSquares(x, size);
+            for (ushort y = 0; y < size; y++)
+                yield return ColumnSquares(y, size);
+            for (int i = 0; i < size; i++)
+                yield return SquareBox.GetElement(rank, i).Squares;
         }
 
-        private static IList<Square> RowSquares(ushort x)
+        private static IList<Square> RowSquares(ushort x, int size)
         {
             List<Square> row = new List<Square>();
-            for (ushort y = 0; y < 9; y++)
+            for (ushort y = 0; y < size; y++)
                 row.Add(new Square(x, y));
             return row;
         }
 
-        private static IList<Square> ColumnSquares(ushort y)
+        private static IList<Square> ColumnSquares(ushort y, int size)
         {
             List<Square> column = new List<Square>();
-            for (ushort x = 0; x < 9; x++)
+            for (ushort x = 0; x < size; x++)
                 column.Add(new Square(x, y));
             return column;
         }
@@ -739,10 +719,12 @@ namespace Sudoku
         private SquareValued[] PointingPairs(ushort[,] table, out string comment)
         {
             comment = string.Empty;
-            for (int b = 0; b < 9; b++)
+            int size = table.GetLength(0);
+            int rank = Definitions.Rank(table);
+            for (int b = 0; b < size; b++)
             {
-                Square3x3 box = Square3x3.GetElement(b);
-                for (ushort v = 1; v <= 9; v++)
+                SquareBox box = SquareBox.GetElement(rank, b);
+                for (ushort v = 1; v <= size; v++)
                 {
                     // cells of the box where v is a candidate
                     List<Square> cells = new List<Square>();
@@ -764,13 +746,13 @@ namespace Sudoku
                         continue;
                     // v is confined to this row/column within the box:
                     // it can be excluded from the rest of the row/column, outside the box.
-                    IList<Square> line = same_row ? RowSquares(cells[0].X) : ColumnSquares(cells[0].Y);
+                    IList<Square> line = same_row ? RowSquares(cells[0].X, size) : ColumnSquares(cells[0].Y, size);
                     foreach (Square sq in line)
                     {
                         if (table[sq.X, sq.Y] != 0 || box.Contains(sq) || !IsSolution(table, sq, v))
                             continue;
                         List<ushort> remaining = new List<ushort>();
-                        for (ushort w = 1; w <= 9; w++)
+                        for (ushort w = 1; w <= size; w++)
                             if (w != v && IsSolution(table, sq, w))
                                 remaining.Add(w);
                         if (remaining.Count == 1)
@@ -790,29 +772,32 @@ namespace Sudoku
         #region 6. block/block interaction
 
         /// <summary>
-        /// Looks at a band of 3 boxes sharing the same 3 rows (or the same 3 columns).
-        /// Within the band, a candidate value must occupy exactly one of those 3
-        /// rows/columns in each box, each on a different one (since together the
-        /// 3 boxes cover the 3 full rows/columns).
-        /// If two of the three boxes are confined (by placed values or by their own
-        /// candidates) to only 2 of the 3 rows/columns between them, the third box
-        /// is forced onto the remaining one; if that leaves a single candidate cell
-        /// in that box on that row/column, that cell is the solution found by this step.
+        /// Looks at a band of Rank boxes sharing the same Rank rows (or the same
+        /// Rank columns). Within the band, a candidate value must occupy exactly
+        /// one of those rows/columns in each box, each on a different one (since
+        /// together the boxes of the band cover those rows/columns in full).
+        /// If the other boxes of the band are confined (by placed values or by
+        /// their own candidates) to only Rank-1 of the Rank rows/columns between
+        /// them, the remaining box is forced onto the one left over; if that
+        /// leaves a single candidate cell in that box on that row/column, that
+        /// cell is the solution found by this step.
         /// </summary>
         private SquareValued[] BlockInteraction(ushort[,] table, out string comment)
         {
             comment = string.Empty;
+            int size = table.GetLength(0);
+            int rank = Definitions.Rank(table);
             for (int by_row = 0; by_row < 2; by_row++)
             {
                 bool byRow = by_row == 0;
-                for (int band = 0; band < 3; band++)
+                for (int band = 0; band < rank; band++)
                 {
-                    int[] box_indexes = byRow
-                        ? new int[] { band * 3, band * 3 + 1, band * 3 + 2 }
-                        : new int[] { band, band + 3, band + 6 };
-                    for (ushort v = 1; v <= 9; v++)
+                    int[] box_indexes = new int[rank];
+                    for (int k = 0; k < rank; k++)
+                        box_indexes[k] = byRow ? (band * rank + k) : (band + k * rank);
+                    for (ushort v = 1; v <= size; v++)
                     {
-                        SquareValued[] found = BlockInteractionForValue(table, byRow, band, box_indexes, v, out comment);
+                        SquareValued[] found = BlockInteractionForValue(table, byRow, band, rank, box_indexes, v, out comment);
                         if (found.Length > 0)
                             return found;
                     }
@@ -821,18 +806,18 @@ namespace Sudoku
             return new SquareValued[0];
         }
 
-        private SquareValued[] BlockInteractionForValue(ushort[,] table, bool byRow, int band, int[] box_indexes, ushort v, out string comment)
+        private SquareValued[] BlockInteractionForValue(ushort[,] table, bool byRow, int band, int rank, int[] box_indexes, ushort v, out string comment)
         {
             comment = string.Empty;
-            List<int>[] box_lines = new List<int>[3];
-            bool[] already_placed = new bool[3];
-            for (int bi = 0; bi < 3; bi++)
+            List<int>[] box_lines = new List<int>[rank];
+            bool[] already_placed = new bool[rank];
+            for (int bi = 0; bi < rank; bi++)
             {
-                Square3x3 box = Square3x3.GetElement(box_indexes[bi]);
+                SquareBox box = SquareBox.GetElement(rank, box_indexes[bi]);
                 List<int> lines = new List<int>();
                 foreach (Square sq in box.Squares)
                 {
-                    int line_local = byRow ? (sq.X - band * 3) : (sq.Y - band * 3);
+                    int line_local = byRow ? (sq.X - band * rank) : (sq.Y - band * rank);
                     if (table[sq.X, sq.Y] == v)
                     {
                         already_placed[bi] = true;
@@ -847,7 +832,7 @@ namespace Sudoku
                     {
                         if (table[sq.X, sq.Y] != 0 || !IsSolution(table, sq, v))
                             continue;
-                        int line_local = byRow ? (sq.X - band * 3) : (sq.Y - band * 3);
+                        int line_local = byRow ? (sq.X - band * rank) : (sq.Y - band * rank);
                         if (!lines.Contains(line_local))
                             lines.Add(line_local);
                     }
@@ -856,17 +841,18 @@ namespace Sudoku
                 }
                 box_lines[bi] = lines;
             }
-            for (int target = 0; target < 3; target++)
+            for (int target = 0; target < rank; target++)
             {
                 if (already_placed[target])
                     continue;
-                int other1 = (target + 1) % 3, other2 = (target + 2) % 3;
-                HashSet<int> used_lines = new HashSet<int>(box_lines[other1]);
-                used_lines.UnionWith(box_lines[other2]);
-                if (used_lines.Count != 2)
-                    continue; // need exactly 2 of the 3 lines used by the other two boxes
+                HashSet<int> used_lines = new HashSet<int>();
+                for (int other = 0; other < rank; other++)
+                    if (other != target)
+                        used_lines.UnionWith(box_lines[other]);
+                if (used_lines.Count != rank - 1)
+                    continue; // need exactly rank-1 of the rank lines used by the other boxes
                 int remaining_line = -1;
-                for (int l = 0; l < 3; l++)
+                for (int l = 0; l < rank; l++)
                     if (!used_lines.Contains(l))
                     {
                         remaining_line = l;
@@ -876,13 +862,13 @@ namespace Sudoku
                     continue;
                 // v is forced onto 'remaining_line' within the target box:
                 // look for a resulting single candidate cell there.
-                Square3x3 target_box = Square3x3.GetElement(box_indexes[target]);
+                SquareBox target_box = SquareBox.GetElement(rank, box_indexes[target]);
                 List<Square> cand_cells = new List<Square>();
                 foreach (Square sq in target_box.Squares)
                 {
                     if (table[sq.X, sq.Y] != 0)
                         continue;
-                    int line_local = byRow ? (sq.X - band * 3) : (sq.Y - band * 3);
+                    int line_local = byRow ? (sq.X - band * rank) : (sq.Y - band * rank);
                     if (line_local != remaining_line || !IsSolution(table, sq, v))
                         continue;
                     cand_cells.Add(sq);
